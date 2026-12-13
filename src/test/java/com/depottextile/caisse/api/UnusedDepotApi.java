@@ -29,6 +29,21 @@ public class UnusedDepotApi implements DepotApi {
     }
 
     @Override
+    public CashSession cashSession(Session session, UUID sessionId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void moveCash(Session session, UUID sessionId, CashMove move) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public CashSession closeRegister(Session session, UUID sessionId, BigDecimal countedCash) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
     public Sale startSale(Session session, UUID registerId) {
         throw new UnsupportedOperationException();
     }

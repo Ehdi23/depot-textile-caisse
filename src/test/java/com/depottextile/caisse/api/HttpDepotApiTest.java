@@ -288,6 +288,52 @@ class HttpDepotApiTest {
     }
 
     @Test
+    void cashMovementsAndTheClosingCallTheirAddressesWithTheTokenAndReadTheReport() {
+        UUID cashSession = UUID.fromString("30000000-0000-0000-0000-000000000001");
+        UUID requestId = UUID.fromString("60000000-0000-0000-0000-000000000001");
+        status = 200;
+        answer = """
+                {"id": "%s", "registerId": "%s", "status": "CLOSED", "openingFloat": 5000.00,
+                 "expectedCash": 6000.00, "countedCash": 5900.00, "difference": -100.00,
+                 "openedAt": "2026-12-13T08:00:00Z", "saleCount": 3}
+                """.formatted(cashSession, REGISTER);
+
+        api().moveCash(SESSION, cashSession, new CashMove(requestId, true, new BigDecimal("800.50"), "Achat"));
+        api().moveCash(SESSION, cashSession, new CashMove(requestId, false, new BigDecimal("10"), "Appoint"));
+        CashSession read = api().cashSession(SESSION, cashSession);
+        CashSession report = api().closeRegister(SESSION, cashSession, new BigDecimal("5900"));
+
+        assertThat(received).hasSize(4);
+        assertThat(received.get(0)).startsWith("POST /api/cash-sessions/" + cashSession + "/movements ")
+                .contains("\"requestId\":\"" + requestId + "\"").contains("\"type\":\"CASH_OUT\"")
+                .contains("\"amount\":800.50").contains("\"reason\":\"Achat\"");
+        assertThat(received.get(1)).contains("\"type\":\"CASH_IN\"").contains("\"amount\":10");
+        assertThat(received.get(2)).startsWith("GET /api/cash-sessions/" + cashSession + " ");
+        assertThat(received.get(3)).startsWith("POST /api/cash-sessions/" + cashSession + "/closing ")
+                .contains("\"countedCash\":5900");
+        assertThat(authorizations).hasSize(4).containsOnly("Bearer jeton-secret");
+        assertThat(report).isEqualTo(read);
+        assertThat(report.isClosed()).isTrue();
+        assertThat(report.expectedCash()).isEqualByComparingTo("6000.00");
+        assertThat(report.countedCash()).isEqualByComparingTo("5900.00");
+        assertThat(report.difference()).isEqualByComparingTo("-100.00");
+
+        status = 409;
+        answer = "{\"detail\": \"Sortie impossible : la caisse ne contient que 300.00.\"}";
+        assertThatThrownBy(() -> api().moveCash(SESSION, cashSession,
+                new CashMove(requestId, true, BigDecimal.TEN, "Achat")))
+                .isInstanceOf(ApiException.class).hasMessage("Sortie impossible : la caisse ne contient que 300.00.");
+    }
+
+    @Test
+    void anOpenSessionIsNotTakenForAClosedOne() {
+        status = 200;
+        answer = "{\"id\": \"30000000-0000-0000-0000-000000000001\", \"status\": \"OPEN\"}";
+
+        assertThat(api().cashSession(SESSION, UUID.randomUUID()).isClosed()).isFalse();
+    }
+
+    @Test
     void anUnreadableListIsSaidWithoutItsContent() {
         status = 200;
         answer = "pas du json";

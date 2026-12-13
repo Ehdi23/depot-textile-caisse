@@ -1,5 +1,6 @@
 package com.depottextile.caisse.register;
 
+import com.depottextile.caisse.api.CashSession;
 import com.depottextile.caisse.api.Register;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.i18n.Texts;
@@ -29,18 +30,22 @@ public class RegisterView extends BorderPane {
 
     private final Button logOut = new Button(Texts.get("register.log-out"));
     private final RegisterViewModel model;
-    private final Function<Register, Node> saleScreen;
+    private final Function<CashSession, Node> openScreen;
 
-    public RegisterView(RegisterViewModel model, Session session, Function<Register, Node> saleScreen) {
+    public RegisterView(RegisterViewModel model, Session session, Function<CashSession, Node> openScreen) {
         this.model = model;
-        this.saleScreen = saleScreen;
+        this.openScreen = openScreen;
         setPadding(new Insets(MARGIN));
         setTop(header(session));
         Label message = new Label();
         message.setWrapText(true);
         message.setStyle("-fx-text-fill: #b00020;");
         message.textProperty().bind(model.messageProperty());
-        setBottom(message);
+        Label notice = new Label();
+        notice.setWrapText(true);
+        notice.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        notice.textProperty().bind(model.noticeProperty());
+        setBottom(new VBox(notice, message));
         model.stateProperty().addListener((property, before, now) -> setCenter(bodyFor(now)));
         setCenter(bodyFor(model.stateProperty().get()));
     }
@@ -66,7 +71,7 @@ public class RegisterView extends BorderPane {
             case LOADING -> centred(new Label(Texts.get("register.loading")));
             case CHOOSING -> choice();
             case CLOSED -> opening();
-            case OPEN -> saleScreen.apply(model.registerProperty().get());
+            case OPEN -> openScreen.apply(model.cashSessionProperty().get());
             case UNAVAILABLE -> unavailable();
         };
     }

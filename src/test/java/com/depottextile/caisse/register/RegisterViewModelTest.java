@@ -208,6 +208,43 @@ class RegisterViewModelTest {
         assertThat(slow.busyProperty().get()).isTrue();
     }
 
+    @Test
+    void theReportOfAClosingReplacesAnEarlierSentence() {
+        RegisterViewModel model = closedRegister();
+        api.openingRefusal = "Une session est déjà ouverte sur cette caisse.";
+        api.open = Optional.of(cashSession(FIRST, "300.00"));
+        model.openingFloatProperty().set("100");
+        model.openRegister();
+        assertThat(model.messageProperty().get()).isNotEmpty();
+
+        model.closed(new CashSession(UUID.randomUUID(), FIRST.id(), "CLOSED", BigDecimal.TEN, BigDecimal.TEN,
+                BigDecimal.TEN, BigDecimal.ZERO, MORNING));
+
+        assertThat(model.messageProperty().get()).isEmpty();
+        assertThat(model.noticeProperty().get()).startsWith("Caisse clôturée.");
+    }
+
+    @Test
+    void aClosedRegisterShowsItsReportAndCanBeOpenedAgain() {
+        RegisterViewModel model = closedRegister();
+        model.openingFloatProperty().set("5000");
+        model.openRegister();
+        CashSession report = new CashSession(UUID.randomUUID(), FIRST.id(), "CLOSED", new BigDecimal("5000"),
+                new BigDecimal("6000.00"), new BigDecimal("5900.00"), new BigDecimal("-100.00"), MORNING);
+
+        model.closed(report);
+
+        assertThat(model.stateProperty().get()).isEqualTo(State.CLOSED);
+        assertThat(model.cashSessionProperty().get()).isNull();
+        assertThat(model.noticeProperty().get())
+                .isEqualTo("Caisse clôturée. Attendu : 6 000,00 DA. Compté : 5 900,00 DA. Écart : -100,00 DA.");
+        assertThat(model.messageProperty().get()).isEmpty();
+        model.openingFloatProperty().set("200");
+        model.openRegister();
+        assertThat(model.stateProperty().get()).isEqualTo(State.OPEN);
+        assertThat(model.noticeProperty().get()).isEmpty();
+    }
+
     private RegisterViewModel closedRegister() {
         api.registers = List.of(FIRST);
         RegisterViewModel model = model();
@@ -227,7 +264,8 @@ class RegisterViewModelTest {
     }
 
     private static CashSession cashSession(Register register, String openingFloat) {
-        return new CashSession(UUID.randomUUID(), register.id(), new BigDecimal(openingFloat), MORNING);
+        return new CashSession(UUID.randomUUID(), register.id(), "OPEN", new BigDecimal(openingFloat), null, null, null,
+                MORNING);
     }
 
     private static final class FakeApi extends UnusedDepotApi {
@@ -258,7 +296,8 @@ class RegisterViewModelTest {
             if (openingRefusal != null) {
                 throw new ApiException(openingRefusal);
             }
-            open = Optional.of(new CashSession(UUID.randomUUID(), registerId, openingFloat, MORNING));
+            open = Optional.of(new CashSession(UUID.randomUUID(), registerId, "OPEN", openingFloat, null, null, null,
+                    MORNING));
             return open.get();
         }
 

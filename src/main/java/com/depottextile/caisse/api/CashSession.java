@@ -6,5 +6,17 @@ import java.time.Instant;
 import java.util.UUID;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record CashSession(UUID id, UUID registerId, BigDecimal openingFloat, Instant openedAt) {
+public record CashSession(
+        UUID id,
+        UUID registerId,
+        String status,
+        BigDecimal openingFloat,
+        BigDecimal expectedCash,
+        BigDecimal countedCash,
+        BigDecimal difference,
+        Instant openedAt) {
+
+    public boolean isClosed() {
+        return "CLOSED".equals(status);
+    }
 }
