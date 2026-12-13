@@ -1,0 +1,17 @@
+target/
+.mvn/wrapper/maven-wrapper.jar
+
+### IDE ###
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+### OS ###
+.DS_Store
+
+### Claude Code (local instructions, settings and hooks) ###
+CLAUDE.md
+.claude/
