@@ -10,8 +10,8 @@ class TextsTest {
 
     @Test
     void aTextIsReadInFrenchWithItsAccentsAndItsValues() {
-        assertThat(Texts.get("home.welcome", "Amina")).isEqualTo("Bonjour Amina");
-        assertThat(Texts.get("home.role", "CASHIER")).isEqualTo("Rôle : CASHIER");
+        assertThat(Texts.get("register.cashier", "Amina")).isEqualTo("Caissier : Amina");
+        assertThat(Texts.get("register.log-out")).isEqualTo("Se déconnecter");
         assertThat(Texts.get("error.server.unreachable")).contains("qu'il est allumé");
     }
 

@@ -10,10 +10,13 @@ runs inside the shop, so the register keeps selling when the internet connection
 ## What works today
 
 - Logging in with a username and a PIN.
+- Choosing the register, seeing whether it is open, and opening it with its cash float.
+- The sale screen: scanning articles, changing quantities, removing a line, taking the payment in
+  cash, by card or both, with the change to give back, and abandoning a sale.
 
 ## What comes next
 
-- Opening the register with its cash float.
-- The sale screen: scan, basket, payment in cash or by card, change.
 - Putting cash in, taking cash out, closing the register with the counted cash.
+- Putting a sale on hold to serve another customer.
 - Receipt printing and the cash drawer.
+- An installer for the registers.

@@ -49,11 +49,22 @@ jobs:
       - run: ./mvnw -B -ntp verify
         shell: bash
 
+  mutation:
+    name: test / mutation
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-java-maven
+        with:
+          cache-scope: mutation
+      - run: ./mvnw -B -ntp -Pmutation test-compile org.pitest:pitest-maven:mutationCoverage -Dcheckstyle.skip
+
   # The only required check: GitHub counts a skipped job as green, so add every new job to `needs`.
   ci-gate:
     name: ci-gate
     if: always()
-    needs: [checkstyle, comments, test]
+    needs: [checkstyle, comments, test, mutation]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
