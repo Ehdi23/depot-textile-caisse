@@ -17,6 +17,10 @@ public class ApiException extends RuntimeException {
         this.status = status;
     }
 
+    public boolean isNoAnswer() {
+        return status == NO_ANSWER;
+    }
+
     public boolean isNotFound() {
         return status == NOT_FOUND;
     }

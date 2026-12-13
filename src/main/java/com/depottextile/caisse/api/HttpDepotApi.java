@@ -86,9 +86,10 @@ public class HttpDepotApi implements DepotApi {
     }
 
     @Override
-    public Sale scan(Session session, UUID saleId, String code) {
+    public Sale scan(Session session, UUID saleId, Scan scan) {
         String lines = SALES + "/" + saleId + "/lines";
-        return read(send(as(session, post(lines, Map.of("scan", code)))), Sale.class);
+        Map<String, String> body = Map.of("requestId", scan.requestId().toString(), "scan", scan.code());
+        return read(send(as(session, post(lines, body))), Sale.class);
     }
 
     @Override

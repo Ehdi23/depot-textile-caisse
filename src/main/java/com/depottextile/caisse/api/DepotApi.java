@@ -19,7 +19,7 @@ public interface DepotApi {
 
     Sale sale(Session session, UUID saleId);
 
-    Sale scan(Session session, UUID saleId, String code);
+    Sale scan(Session session, UUID saleId, Scan scan);
 
     Sale changeQuantity(Session session, SaleLineRef line, int quantity);
 
