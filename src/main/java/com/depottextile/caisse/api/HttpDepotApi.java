@@ -6,18 +6,28 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 public class HttpDepotApi implements DepotApi {
 
     private static final Duration PATIENCE = Duration.ofSeconds(10);
-    private static final int OK = 200;
+    private static final int SUCCESS = 200;
+    private static final int REDIRECTION = 300;
+    private static final String WHOLE_LIST = "?size=200";
+    private static final String ID = "id";
+    private static final String NAME = "name";
+    private static final String SALES = "/api/sales";
 
     private final URI server;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(PATIENCE).build();
@@ -29,30 +39,140 @@ public class HttpDepotApi implements DepotApi {
 
     @Override
     public Session logInWithPin(String username, String pin) {
-        HttpResponse<String> answer = post("/api/auth/pin-login", Map.of("username", username, "pin", pin));
-        if (answer.statusCode() != OK) {
-            throw new ApiException(refusalOf(answer.body()));
+        return read(send(post("/api/auth/pin-login", Map.of("username", username, "pin", pin))), Session.class);
+    }
+
+    @Override
+    public List<Register> registers(Session session) {
+        List<Register> registers = new ArrayList<>();
+        for (JsonNode store : contentOf(send(as(session, get("/api/stores" + WHOLE_LIST))))) {
+            String ofStore = "/api/stores/" + store.path(ID).asText() + "/registers" + WHOLE_LIST;
+            for (JsonNode register : contentOf(send(as(session, get(ofStore))))) {
+                registers.add(new Register(UUID.fromString(register.path(ID).asText()),
+                        register.path("code").asText(), register.path(NAME).asText(), store.path(NAME).asText(),
+                        store.path("active").asBoolean() && register.path("active").asBoolean()));
+            }
         }
+        return registers;
+    }
+
+    @Override
+    public Optional<CashSession> openSessionOf(Session session, UUID registerId) {
         try {
-            return json.readValue(answer.body(), Session.class);
-        } catch (JsonProcessingException unreadable) {
-            throw new ApiException(Texts.get("error.server.unexpected"));
+            String answer = send(as(session, get("/api/cash-sessions/open?registerId=" + registerId)));
+            return Optional.of(read(answer, CashSession.class));
+        } catch (ApiException refusal) {
+            if (refusal.isNotFound()) {
+                return Optional.empty();
+            }
+            throw refusal;
         }
     }
 
-    private HttpResponse<String> post(String path, Map<String, String> body) {
+    @Override
+    public CashSession openRegister(Session session, UUID registerId, BigDecimal openingFloat) {
+        Map<String, Object> body = Map.of("registerId", registerId.toString(), "openingFloat", openingFloat);
+        return read(send(as(session, post("/api/cash-sessions", body))), CashSession.class);
+    }
+
+    @Override
+    public Sale startSale(Session session, UUID registerId) {
+        return read(send(as(session, post(SALES, Map.of("registerId", registerId.toString())))), Sale.class);
+    }
+
+    @Override
+    public Sale sale(Session session, UUID saleId) {
+        return read(send(as(session, get(SALES + "/" + saleId))), Sale.class);
+    }
+
+    @Override
+    public Sale scan(Session session, UUID saleId, String code) {
+        String lines = SALES + "/" + saleId + "/lines";
+        return read(send(as(session, post(lines, Map.of("scan", code)))), Sale.class);
+    }
+
+    @Override
+    public Sale changeQuantity(Session session, SaleLineRef line, int quantity) {
+        HttpRequest.Builder request = request(pathOf(line))
+                .PUT(body(Map.of("quantity", quantity)));
+        return read(send(as(session, request)), Sale.class);
+    }
+
+    @Override
+    public Sale removeLine(Session session, SaleLineRef line) {
+        return read(send(as(session, request(pathOf(line)).DELETE())), Sale.class);
+    }
+
+    @Override
+    public Sale pay(Session session, UUID saleId, Payment payment) {
+        Map<String, Object> amounts = Map.of("cashReceived", payment.cashReceived(), "cardAmount",
+                payment.cardAmount());
+        return read(send(as(session, post(SALES + "/" + saleId + "/payment", amounts))), Sale.class);
+    }
+
+    @Override
+    public Sale abandon(Session session, UUID saleId) {
+        return read(send(as(session, request(SALES + "/" + saleId).DELETE())), Sale.class);
+    }
+
+    private static String pathOf(SaleLineRef line) {
+        return SALES + "/" + line.saleId() + "/lines/" + line.lineId();
+    }
+
+    private HttpRequest.Builder request(String path) {
+        return HttpRequest.newBuilder(URI.create(server + path)).timeout(PATIENCE)
+                .header("Content-Type", "application/json");
+    }
+
+    private HttpRequest.BodyPublisher body(Map<String, ?> content) {
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(server + path))
-                    .timeout(PATIENCE)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body), StandardCharsets.UTF_8))
-                    .build();
-            return http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return HttpRequest.BodyPublishers.ofString(json.writeValueAsString(content), StandardCharsets.UTF_8);
+        } catch (JsonProcessingException unwritable) {
+            throw new IllegalStateException(unwritable);
+        }
+    }
+
+    private HttpRequest.Builder get(String path) {
+        return HttpRequest.newBuilder(URI.create(server + path)).timeout(PATIENCE).GET();
+    }
+
+    private HttpRequest.Builder post(String path, Map<String, ?> content) {
+        return request(path).POST(body(content));
+    }
+
+    private static HttpRequest.Builder as(Session session, HttpRequest.Builder request) {
+        return request.header("Authorization", "Bearer " + session.accessToken());
+    }
+
+    private String send(HttpRequest.Builder request) {
+        try {
+            HttpResponse<String> answer = http.send(request.build(),
+                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (answer.statusCode() < SUCCESS || answer.statusCode() >= REDIRECTION) {
+                throw new ApiException(answer.statusCode(), refusalOf(answer.body()));
+            }
+            return answer.body();
         } catch (IOException unreachable) {
             throw new ApiException(Texts.get("error.server.unreachable"));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new ApiException(Texts.get("error.server.unreachable"));
+        }
+    }
+
+    private <T> T read(String body, Class<T> type) {
+        try {
+            return json.readValue(body, type);
+        } catch (JsonProcessingException unreadable) {
+            throw new ApiException(Texts.get("error.server.unexpected"));
+        }
+    }
+
+    private JsonNode contentOf(String page) {
+        try {
+            return json.readTree(page).path("content");
+        } catch (JsonProcessingException unreadable) {
+            throw new ApiException(Texts.get("error.server.unexpected"));
         }
     }
 

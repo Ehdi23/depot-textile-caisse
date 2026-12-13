@@ -6,6 +6,7 @@ import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.Cashier;
 import com.depottextile.caisse.api.DepotApi;
 import com.depottextile.caisse.api.Session;
+import com.depottextile.caisse.api.UnusedDepotApi;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,10 +21,7 @@ class LoginViewModelTest {
     private final List<String> attempts = new ArrayList<>();
     private final List<Runnable> waiting = new ArrayList<>();
     private final List<Session> loggedIn = new ArrayList<>();
-    private DepotApi api = (username, pin) -> {
-        attempts.add(username + "/" + pin);
-        return SESSION;
-    };
+    private String refusal;
 
     @Test
     void aRightPinOpensTheSessionAndLeavesNoPinOnTheScreen() {
@@ -42,9 +40,7 @@ class LoginViewModelTest {
 
     @Test
     void aRefusalShowsTheSentenceOfTheServerAndOpensNothing() {
-        api = (username, pin) -> {
-            throw new ApiException("Identifiant ou mot de passe incorrect.");
-        };
+        refusal = "Identifiant ou mot de passe incorrect.";
         LoginViewModel model = model();
         model.usernameProperty().set("amina");
         model.pinProperty().set("0000");
@@ -75,7 +71,7 @@ class LoginViewModelTest {
 
     @Test
     void aSecondClickWhileTheFirstAttemptIsOnItsWaySendsNothingMore() {
-        LoginViewModel model = new LoginViewModel(api, waiting::add, Runnable::run, loggedIn::add);
+        LoginViewModel model = new LoginViewModel(api(), waiting::add, Runnable::run, loggedIn::add);
         model.usernameProperty().set("amina");
         model.pinProperty().set("4821");
 
@@ -92,7 +88,7 @@ class LoginViewModelTest {
 
     @Test
     void anEarlierMessageDisappearsWhenANewAttemptStarts() {
-        LoginViewModel model = new LoginViewModel(api, waiting::add, Runnable::run, loggedIn::add);
+        LoginViewModel model = new LoginViewModel(api(), waiting::add, Runnable::run, loggedIn::add);
         model.logIn();
         assertThat(model.messageProperty().get()).isNotEmpty();
         model.usernameProperty().set("amina");
@@ -104,7 +100,19 @@ class LoginViewModelTest {
     }
 
     private LoginViewModel model() {
-        return new LoginViewModel((username, pin) -> api.logInWithPin(username, pin), Runnable::run, Runnable::run,
-                loggedIn::add);
+        return new LoginViewModel(api(), Runnable::run, Runnable::run, loggedIn::add);
+    }
+
+    private DepotApi api() {
+        return new UnusedDepotApi() {
+            @Override
+            public Session logInWithPin(String username, String pin) {
+                attempts.add(username + "/" + pin);
+                if (refusal != null) {
+                    throw new ApiException(refusal);
+                }
+                return SESSION;
+            }
+        };
     }
 }
