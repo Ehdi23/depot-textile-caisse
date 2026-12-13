@@ -143,7 +143,8 @@ class HttpDepotApiTest {
         assertThatThrownBy(() -> new HttpDepotApi(nowhere).logInWithPin("amina", PIN))
                 .isInstanceOf(ApiException.class)
                 .hasMessageStartingWith("Le serveur de la boutique ne répond pas.")
-                .hasMessageNotContaining(PIN);
+                .hasMessageNotContaining(PIN)
+                .satisfies(refusal -> assertThat(((ApiException) refusal).isNoAnswer()).isTrue());
     }
 
     @Test
@@ -242,7 +243,8 @@ class HttpDepotApiTest {
                 """.formatted(sale, line);
 
         Sale started = api().startSale(SESSION, REGISTER);
-        List<Sale> answers = List.of(started, api().sale(SESSION, sale), api().scan(SESSION, sale, "6130000000017"),
+        List<Sale> answers = List.of(started, api().sale(SESSION, sale),
+                api().scan(SESSION, sale, new Scan(line, "6130000000017")),
                 api().changeQuantity(SESSION, ref, 3), api().removeLine(SESSION, ref),
                 api().pay(SESSION, sale, new Payment(new BigDecimal("2000"), new BigDecimal("1000.50"))),
                 api().abandon(SESSION, sale));
@@ -252,7 +254,7 @@ class HttpDepotApiTest {
                 .contains("\"registerId\":\"" + REGISTER + "\"");
         assertThat(received.get(1)).startsWith("GET /api/sales/" + sale + " ");
         assertThat(received.get(2)).startsWith("POST /api/sales/" + sale + "/lines application/json ")
-                .contains("\"scan\":\"6130000000017\"");
+                .contains("\"scan\":\"6130000000017\"").contains("\"requestId\":\"" + line + "\"");
         assertThat(received.get(3)).startsWith("PUT /api/sales/" + sale + "/lines/" + line + " application/json ")
                 .contains("\"quantity\":3");
         assertThat(received.get(4)).startsWith("DELETE /api/sales/" + sale + "/lines/" + line + " ");
@@ -279,8 +281,10 @@ class HttpDepotApiTest {
 
         status = 409;
         answer = "{\"detail\": \"Stock insuffisant : 0 disponible(s) dans cette boutique.\"}";
-        assertThatThrownBy(() -> api().scan(SESSION, sale, "6130000000017")).isInstanceOf(ApiException.class)
-                .hasMessage("Stock insuffisant : 0 disponible(s) dans cette boutique.");
+        assertThatThrownBy(() -> api().scan(SESSION, sale, new Scan(sale, "6130000000017")))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Stock insuffisant : 0 disponible(s) dans cette boutique.")
+                .satisfies(refusal -> assertThat(((ApiException) refusal).isNoAnswer()).isFalse());
     }
 
     @Test

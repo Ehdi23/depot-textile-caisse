@@ -6,6 +6,7 @@ import com.depottextile.caisse.api.Payment;
 import com.depottextile.caisse.api.Sale;
 import com.depottextile.caisse.api.SaleLine;
 import com.depottextile.caisse.api.SaleLineRef;
+import com.depottextile.caisse.api.Scan;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.money.Money;
@@ -91,7 +92,20 @@ public class SaleViewModel {
         if (code.isEmpty()) {
             return;
         }
-        act(id -> api.scan(session, id, code), true);
+        Scan request = new Scan(UUID.randomUUID(), code);
+        act(id -> scanOnceMoreIfLost(id, request), true);
+    }
+
+    /** The same request id on the second try: the server counts the article once, whichever answer was lost. */
+    private Sale scanOnceMoreIfLost(UUID id, Scan request) {
+        try {
+            return api.scan(session, id, request);
+        } catch (ApiException refusal) {
+            if (!refusal.isNoAnswer()) {
+                throw refusal;
+            }
+            return api.scan(session, id, request);
+        }
     }
 
     public void add(SaleLine line) {

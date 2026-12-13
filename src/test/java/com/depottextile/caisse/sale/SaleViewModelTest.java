@@ -8,6 +8,7 @@ import com.depottextile.caisse.api.Payment;
 import com.depottextile.caisse.api.Sale;
 import com.depottextile.caisse.api.SaleLine;
 import com.depottextile.caisse.api.SaleLineRef;
+import com.depottextile.caisse.api.Scan;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.UnusedDepotApi;
 import java.math.BigDecimal;
@@ -43,6 +44,53 @@ class SaleViewModelTest {
         assertThat(model.scanProperty().get()).isEmpty();
         assertThat(model.messageProperty().get()).isEmpty();
         assertThat(model.busyProperty().get()).isFalse();
+    }
+
+    @Test
+    void everyScanCarriesItsOwnRequestId() {
+        scan("A");
+        scan("A");
+
+        assertThat(shop.requestIds).hasSize(2).doesNotContainNull().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void aScanWhoseAnswerIsLostIsSentOnceMoreWithTheSameRequestId() {
+        shop.lostAnswers = 1;
+
+        scan("A");
+
+        assertThat(shop.calls).containsExactly("start " + REGISTER, "scan A", "scan A");
+        assertThat(shop.requestIds).hasSize(2);
+        assertThat(shop.requestIds.get(1)).isEqualTo(shop.requestIds.get(0));
+        assertThat(model.getLines()).hasSize(1);
+        assertThat(model.messageProperty().get()).isEmpty();
+    }
+
+    @Test
+    void aScanLostTwiceIsSaidToTheCashierAndTheNextScanIsANewRequest() {
+        shop.lostAnswers = 2;
+
+        scan("A");
+
+        assertThat(shop.calls).containsExactly("start " + REGISTER, "scan A", "scan A", "read");
+        assertThat(model.messageProperty().get()).isEqualTo("Le serveur de la boutique ne répond pas.");
+        assertThat(model.getLines()).isEmpty();
+        scan("A");
+        assertThat(shop.requestIds).hasSize(3);
+        assertThat(shop.requestIds.get(2)).isNotEqualTo(shop.requestIds.get(0));
+        assertThat(model.getLines()).hasSize(1);
+    }
+
+    @Test
+    void aScanTheServerRefusesIsNotSentAgain() {
+        shop.refusal = "Aucun article ne correspond à ce code.";
+        shop.refusalStatus = 404;
+
+        scan("inconnu");
+
+        assertThat(shop.calls).filteredOn(call -> call.startsWith("scan")).hasSize(1);
+        assertThat(model.messageProperty().get()).isEqualTo("Aucun article ne correspond à ce code.");
     }
 
     @Test
@@ -266,10 +314,13 @@ class SaleViewModelTest {
 
         private final List<String> calls = new ArrayList<>();
         private final List<SaleLine> basket = new ArrayList<>();
+        private final List<UUID> requestIds = new ArrayList<>();
+        private int lostAnswers;
         private UUID saleId;
         private int sold;
         private String status = "OPEN";
         private String refusal;
+        private int refusalStatus = 409;
         private String startRefusal;
         private boolean unreachable;
 
@@ -294,10 +345,16 @@ class SaleViewModelTest {
         }
 
         @Override
-        public Sale scan(Session session, UUID id, String code) {
-            calls.add("scan " + code);
+        public Sale scan(Session session, UUID id, Scan scan) {
+            calls.add("scan " + scan.code());
+            requestIds.add(scan.requestId());
+            if (lostAnswers > 0) {
+                lostAnswers--;
+                throw new ApiException("Le serveur de la boutique ne répond pas.");
+            }
             refuseIfAsked();
-            basket.add(new SaleLine(UUID.randomUUID(), "Article " + code, "M", "Noir", PRICE, 1, PRICE, false));
+            basket.add(new SaleLine(UUID.randomUUID(), "Article " + scan.code(), "M", "Noir", PRICE, 1, PRICE,
+                    false));
             return answer();
         }
 
@@ -346,7 +403,7 @@ class SaleViewModelTest {
 
         private void refuseIfAsked() {
             if (refusal != null) {
-                throw new ApiException(refusal);
+                throw new ApiException(refusalStatus, refusal);
             }
         }
     }

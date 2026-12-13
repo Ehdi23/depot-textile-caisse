@@ -39,7 +39,7 @@ public class UnusedDepotApi implements DepotApi {
     }
 
     @Override
-    public Sale scan(Session session, UUID saleId, String code) {
+    public Sale scan(Session session, UUID saleId, Scan scan) {
         throw new UnsupportedOperationException();
     }
 
