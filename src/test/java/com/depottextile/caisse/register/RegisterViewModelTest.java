@@ -245,6 +245,23 @@ class RegisterViewModelTest {
         assertThat(model.noticeProperty().get()).isEmpty();
     }
 
+    @Test
+    void aRefusedFloatRepeatedIsAnnouncedAgainSoThatTheScreenShowsItAgain() {
+        RegisterViewModel model = closedRegister();
+        List<String> said = new ArrayList<>();
+        model.messageProperty().addListener((property, before, now) -> {
+            if (!now.isEmpty()) {
+                said.add(now);
+            }
+        });
+
+        model.openingFloatProperty().set("abc");
+        model.openRegister();
+        model.openRegister();
+
+        assertThat(said).hasSize(2).allMatch(text -> text.startsWith("Montant invalide."));
+    }
+
     private RegisterViewModel closedRegister() {
         api.registers = List.of(FIRST);
         RegisterViewModel model = model();

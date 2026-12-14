@@ -23,6 +23,10 @@ public final class Money {
         return Optional.of(new BigDecimal(compact.replace(',', '.')));
     }
 
+    public static Optional<BigDecimal> parseOrNothing(String typed) {
+        return typed == null || typed.isBlank() ? Optional.of(BigDecimal.ZERO) : parse(typed);
+    }
+
     public static String format(BigDecimal amount) {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.FRENCH);
         symbols.setGroupingSeparator(' ');

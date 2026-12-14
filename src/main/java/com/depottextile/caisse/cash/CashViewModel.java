@@ -90,9 +90,9 @@ public class CashViewModel {
         }
         Optional<BigDecimal> typed = Money.parse(counted.get());
         if (saleInProgress.getAsBoolean()) {
-            message.set(Texts.get("cash.close.sale-in-progress"));
+            refuse("cash.close.sale-in-progress");
         } else if (typed.isEmpty()) {
-            message.set(Texts.get("money.invalid"));
+            refuse("money.invalid");
         } else {
             start(() -> closeWith(typed.get()));
         }
@@ -105,9 +105,9 @@ public class CashViewModel {
         Optional<BigDecimal> typed = Money.parse(amount.get()).filter(value -> value.signum() > 0);
         String why = reason.get().trim();
         if (typed.isEmpty()) {
-            message.set(Texts.get("money.invalid"));
+            refuse("money.invalid");
         } else if (why.isEmpty()) {
-            message.set(Texts.get("cash.reason.missing"));
+            refuse("cash.reason.missing");
         } else {
             CashMove move = sameIntention(new CashMove(UUID.randomUUID(), takenOut, typed.get(), why));
             start(() -> send(move));
@@ -196,5 +196,10 @@ public class CashViewModel {
     private void finish(String refusal) {
         busy.set(false);
         message.set(refusal);
+    }
+
+    private void refuse(String key) {
+        message.set("");
+        message.set(Texts.get(key));
     }
 }

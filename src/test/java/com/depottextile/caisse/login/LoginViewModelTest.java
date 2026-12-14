@@ -99,6 +99,23 @@ class LoginViewModelTest {
         assertThat(model.messageProperty().get()).isEmpty();
     }
 
+    @Test
+    void aMissingFieldRepeatedIsAnnouncedAgainSoThatTheScreenShowsItAgain() {
+        LoginViewModel model = model();
+        List<String> said = new ArrayList<>();
+        model.messageProperty().addListener((property, before, now) -> {
+            if (!now.isEmpty()) {
+                said.add(now);
+            }
+        });
+
+        model.logIn();
+        model.logIn();
+
+        assertThat(said).containsExactly("Saisissez votre identifiant et votre code PIN.",
+                "Saisissez votre identifiant et votre code PIN.");
+    }
+
     private LoginViewModel model() {
         return new LoginViewModel(api(), Runnable::run, Runnable::run, loggedIn::add);
     }

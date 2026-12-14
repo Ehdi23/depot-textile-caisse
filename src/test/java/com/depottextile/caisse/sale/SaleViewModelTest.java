@@ -343,6 +343,47 @@ class SaleViewModelTest {
         assertThat(shop.calls).containsExactly("start " + REGISTER);
     }
 
+    @Test
+    void aRefusalRepeatedIsAnnouncedAgainSoThatTheScreenShowsItAgain() {
+        List<String> said = new ArrayList<>();
+        model.messageProperty().addListener((property, before, now) -> {
+            if (!now.isEmpty()) {
+                said.add(now);
+            }
+        });
+
+        model.cashProperty().set("abc");
+        model.pay();
+        model.pay();
+        model.cashProperty().set("");
+        model.pay();
+        model.pay();
+        model.hold(null);
+        model.hold(null);
+        scan("A");
+        model.resume(UUID.randomUUID());
+        model.resume(UUID.randomUUID());
+
+        assertThat(said).hasSize(8);
+        assertThat(said.subList(0, 2)).allMatch(text -> text.startsWith("Montant invalide."));
+        assertThat(said.subList(2, 6)).containsOnly("Scannez d'abord un article.");
+        assertThat(said.subList(6, 8)).allMatch(text -> text.startsWith("Mettez d'abord la vente en cours"));
+    }
+
+    @Test
+    void theAmountDueFollowsTheTotalOfTheServerAndGoesBackToNothing() {
+        assertThat(model.dueProperty().get()).isEqualByComparingTo("0");
+
+        scan("A");
+        scan("A");
+        assertThat(model.dueProperty().get()).isEqualByComparingTo("3000");
+        assertThat(model.totalProperty().get()).isEqualTo("3 000,00 DA");
+
+        model.abandon();
+        assertThat(model.dueProperty().get()).isEqualByComparingTo("0");
+        assertThat(model.totalProperty().get()).isEqualTo("0,00 DA");
+    }
+
     private void scan(String code) {
         model.scanProperty().set(code);
         model.scan();

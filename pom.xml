@@ -16,6 +16,10 @@
         <javafx.version>17.0.21</javafx.version>
         <jackson.version>2.23.1</jackson.version>
         <zxing.version>3.5.4</zxing.version>
+
+        <!-- Passed on to the application by javafx:run; left empty, each keeps its default. -->
+        <depot.server/>
+        <depot.phone-scanner/>
         <junit.version>6.1.3</junit.version>
         <assertj.version>3.27.7</assertj.version>
 
@@ -86,6 +90,10 @@
                 <version>${javafx-maven-plugin.version}</version>
                 <configuration>
                     <mainClass>com.depottextile.caisse.Launcher</mainClass>
+                    <options>
+                        <option>-Ddepot.server=${depot.server}</option>
+                        <option>-Ddepot.phone-scanner=${depot.phone-scanner}</option>
+                    </options>
                 </configuration>
             </plugin>
             <plugin>

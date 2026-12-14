@@ -137,6 +137,23 @@ class HttpDepotApiTest {
     }
 
     @Test
+    void whoeverListensIsToldAtEachCallWhetherTheServerAnswered() {
+        List<Boolean> reachable = new ArrayList<>();
+        HttpDepotApi api = api();
+        api.whenReachabilityIsKnown(reachable::add);
+        status = 200;
+        answer = "[]";
+        api.registers(SESSION);
+        status = 409;
+        answer = "{\"detail\": \"Refus.\"}";
+        assertThatThrownBy(() -> api.registers(SESSION)).isInstanceOf(ApiException.class);
+        server.stop(0);
+        assertThatThrownBy(() -> api.registers(SESSION)).isInstanceOf(ApiException.class);
+
+        assertThat(reachable).containsExactly(true, true, false);
+    }
+
+    @Test
     void aServerThatDoesNotAnswerIsSaidInFrench() {
         URI nowhere = URI.create("http://localhost:" + server.getAddress().getPort());
         server.stop(0);
