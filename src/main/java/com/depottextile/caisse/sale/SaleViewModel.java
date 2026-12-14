@@ -35,6 +35,7 @@ public class SaleViewModel {
 
     private final ObservableList<SaleLine> lines = FXCollections.observableArrayList();
     private final StringProperty total = new SimpleStringProperty(Money.format(BigDecimal.ZERO));
+    private BigDecimal due = BigDecimal.ZERO;
     private final StringProperty scan = new SimpleStringProperty("");
     private final StringProperty cash = new SimpleStringProperty("");
     private final StringProperty card = new SimpleStringProperty("");
@@ -105,6 +106,11 @@ public class SaleViewModel {
         }
         scan.set("");
         scanned(code);
+    }
+
+    public void payTheExactAmountInCash() {
+        cash.set(due.toPlainString().replace('.', ','));
+        card.set("");
     }
 
     public void scanned(String code) {
@@ -258,6 +264,7 @@ public class SaleViewModel {
         } else {
             lines.setAll(sale.lines());
             total.set(Money.format(sale.total()));
+            due = sale.total();
         }
         finish(refusal);
     }
@@ -272,6 +279,7 @@ public class SaleViewModel {
         saleId = null;
         lines.clear();
         total.set(Money.format(BigDecimal.ZERO));
+        due = BigDecimal.ZERO;
         cash.set("");
         card.set("");
     }

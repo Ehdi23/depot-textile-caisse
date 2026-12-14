@@ -11,7 +11,7 @@ import javafx.scene.Scene;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
@@ -33,15 +33,14 @@ public class PhoneLinkView extends VBox {
 
     public static Node opener(Supplier<String> link) {
         Button open = new Button(Texts.get("scanner.link.open"));
+        open.setMinWidth(Region.USE_PREF_SIZE);
         open.setOnAction(event -> {
             Stage window = new Stage();
             window.setTitle(Texts.get("scanner.link.title"));
             window.setScene(new Scene(new PhoneLinkView(link.get())));
             window.show();
         });
-        HBox bar = new HBox(open);
-        bar.setAlignment(Pos.CENTER_RIGHT);
-        return bar;
+        return open;
     }
 
     private static Canvas draw(BitMatrix code) {

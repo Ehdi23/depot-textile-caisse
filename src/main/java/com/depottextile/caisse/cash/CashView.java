@@ -1,42 +1,44 @@
 package com.depottextile.caisse.cash;
 
 import com.depottextile.caisse.i18n.Texts;
+import com.depottextile.caisse.ui.FormView;
 import javafx.beans.property.StringProperty;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.Separator;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 public class CashView extends VBox {
 
-    private static final double SPACING = 8;
-    private static final double AMOUNT_WIDTH = 120;
+    private static final double AMOUNT_WIDTH = 150;
 
     private final CashViewModel model;
 
-    public CashView(CashViewModel model) {
-        super(SPACING);
+    public CashView(CashViewModel model, Node... others) {
         this.model = model;
         TextField reason = field("cash.reason", model.reasonProperty());
         HBox.setHgrow(reason, Priority.ALWAYS);
-        HBox bar = new HBox(SPACING, amount("cash.amount", model.amountProperty()), reason,
-                button("cash.put-in", model::putIn), button("cash.take-out", model::takeOut), new Separator(),
-                amount("cash.counted", model.countedProperty()), button("cash.close", model::close));
-        bar.setAlignment(Pos.CENTER_LEFT);
-        Label notice = new Label();
-        notice.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        reason.setMinWidth(AMOUNT_WIDTH / 2);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.SOMETIMES);
+        Button close = button("cash.close", model::close);
+        close.getStyleClass().add("danger");
+        HBox bar = new HBox(amount("cash.amount", model.amountProperty()), reason,
+                button("cash.put-in", model::putIn), button("cash.take-out", model::takeOut), gap,
+                amount("cash.counted", model.countedProperty()), close);
+        bar.getChildren().addAll(others);
+        bar.getStyleClass().add("bottom-bar");
+        Label notice = FormView.message("message-ok");
         notice.textProperty().bind(model.noticeProperty());
-        Label message = new Label();
-        message.setWrapText(true);
-        message.setStyle("-fx-text-fill: #b00020;");
+        Label message = FormView.message("message-bad");
         message.textProperty().bind(model.messageProperty());
-        getChildren().addAll(new Separator(), bar, notice, message);
-        setPadding(new Insets(SPACING, 0, 0, 0));
+        VBox messages = new VBox(notice, message);
+        messages.getStyleClass().add("messages");
+        getChildren().addAll(messages, bar);
     }
 
     private TextField amount(String prompt, StringProperty value) {
@@ -54,6 +56,7 @@ public class CashView extends VBox {
 
     private Button button(String text, Runnable action) {
         Button button = new Button(Texts.get(text));
+        button.setMinWidth(Region.USE_PREF_SIZE);
         button.disableProperty().bind(model.busyProperty());
         button.setOnAction(event -> action.run());
         return button;
