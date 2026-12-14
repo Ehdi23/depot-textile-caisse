@@ -28,6 +28,7 @@ public class HttpDepotApi implements DepotApi {
     private static final String ID = "id";
     private static final String NAME = "name";
     private static final String SALES = "/api/sales";
+    private static final String CASH_SESSIONS = "/api/cash-sessions";
 
     private final URI server;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(PATIENCE).build();
@@ -59,7 +60,7 @@ public class HttpDepotApi implements DepotApi {
     @Override
     public Optional<CashSession> openSessionOf(Session session, UUID registerId) {
         try {
-            String answer = send(as(session, get("/api/cash-sessions/open?registerId=" + registerId)));
+            String answer = send(as(session, get(CASH_SESSIONS + "/open?registerId=" + registerId)));
             return Optional.of(read(answer, CashSession.class));
         } catch (ApiException refusal) {
             if (refusal.isNotFound()) {
@@ -72,7 +73,25 @@ public class HttpDepotApi implements DepotApi {
     @Override
     public CashSession openRegister(Session session, UUID registerId, BigDecimal openingFloat) {
         Map<String, Object> body = Map.of("registerId", registerId.toString(), "openingFloat", openingFloat);
-        return read(send(as(session, post("/api/cash-sessions", body))), CashSession.class);
+        return read(send(as(session, post(CASH_SESSIONS, body))), CashSession.class);
+    }
+
+    @Override
+    public CashSession cashSession(Session session, UUID sessionId) {
+        return read(send(as(session, get(CASH_SESSIONS + "/" + sessionId))), CashSession.class);
+    }
+
+    @Override
+    public void moveCash(Session session, UUID sessionId, CashMove move) {
+        Map<String, Object> body = Map.of("requestId", move.requestId().toString(),
+                "type", move.takenOut() ? "CASH_OUT" : "CASH_IN", "amount", move.amount(), "reason", move.reason());
+        send(as(session, post(CASH_SESSIONS + "/" + sessionId + "/movements", body)));
+    }
+
+    @Override
+    public CashSession closeRegister(Session session, UUID sessionId, BigDecimal countedCash) {
+        String closing = CASH_SESSIONS + "/" + sessionId + "/closing";
+        return read(send(as(session, post(closing, Map.of("countedCash", countedCash)))), CashSession.class);
     }
 
     @Override

@@ -87,6 +87,10 @@ public class SaleViewModel {
         return busy;
     }
 
+    public boolean hasArticles() {
+        return !lines.isEmpty();
+    }
+
     public void scan() {
         String code = scan.get().trim();
         if (code.isEmpty()) {

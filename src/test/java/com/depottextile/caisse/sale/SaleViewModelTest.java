@@ -44,6 +44,9 @@ class SaleViewModelTest {
         assertThat(model.scanProperty().get()).isEmpty();
         assertThat(model.messageProperty().get()).isEmpty();
         assertThat(model.busyProperty().get()).isFalse();
+        assertThat(model.hasArticles()).isTrue();
+        model.abandon();
+        assertThat(model.hasArticles()).isFalse();
     }
 
     @Test

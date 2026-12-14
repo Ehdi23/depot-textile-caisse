@@ -15,6 +15,12 @@ public interface DepotApi {
 
     CashSession openRegister(Session session, UUID registerId, BigDecimal openingFloat);
 
+    CashSession cashSession(Session session, UUID sessionId);
+
+    void moveCash(Session session, UUID sessionId, CashMove move);
+
+    CashSession closeRegister(Session session, UUID sessionId, BigDecimal countedCash);
+
     Sale startSale(Session session, UUID registerId);
 
     Sale sale(Session session, UUID saleId);

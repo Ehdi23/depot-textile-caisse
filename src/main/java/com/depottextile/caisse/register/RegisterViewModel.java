@@ -33,6 +33,7 @@ public class RegisterViewModel {
     private final ObjectProperty<CashSession> cashSession = new SimpleObjectProperty<>();
     private final StringProperty openingFloat = new SimpleStringProperty("");
     private final StringProperty message = new SimpleStringProperty("");
+    private final StringProperty notice = new SimpleStringProperty("");
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
 
     private final DepotApi api;
@@ -71,6 +72,10 @@ public class RegisterViewModel {
         return message;
     }
 
+    public StringProperty noticeProperty() {
+        return notice;
+    }
+
     public BooleanProperty busyProperty() {
         return busy;
     }
@@ -99,7 +104,15 @@ public class RegisterViewModel {
         }
         busy.set(true);
         message.set("");
+        notice.set("");
         background.execute(() -> open(amount.get()));
+    }
+
+    public void closed(CashSession report) {
+        show(Optional.empty());
+        message.set("");
+        notice.set(Texts.get("register.closed.report", Money.format(report.expectedCash()),
+                Money.format(report.countedCash()), Money.format(report.difference())));
     }
 
     private void open(BigDecimal amount) {
