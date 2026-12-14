@@ -13,6 +13,7 @@ import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
+import com.depottextile.caisse.sale.PaymentView;
 import com.depottextile.caisse.sale.SaleDesk;
 import com.depottextile.caisse.sale.SaleView;
 import com.depottextile.caisse.sale.SaleViewModel;
@@ -22,6 +23,7 @@ import com.depottextile.caisse.scanner.PhoneScanner;
 import com.depottextile.caisse.scanner.ScannerCertificate;
 import com.depottextile.caisse.settings.PhoneScannerPort;
 import com.depottextile.caisse.settings.ServerAddress;
+import com.depottextile.caisse.ui.AnimatedView;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
@@ -33,13 +35,18 @@ import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 public class App extends Application {
 
-    private static final double WIDTH = 900;
-    private static final double HEIGHT = 600;
+    private static final double WIDTH = 1000;
+    private static final double HEIGHT = 700;
+    private static final double SIDE_WIDTH = 300;
+    private static final double GAP = 14;
 
     private final ExecutorService background = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "depot-api");
@@ -57,7 +64,11 @@ public class App extends Application {
                 .ifPresent(port -> phone = Optional.of(phoneScannerOn(port)));
         showLogin();
         stage.setTitle(Texts.get("app.title"));
-        stage.setScene(new Scene(root, WIDTH, HEIGHT));
+        Scene scene = new Scene(root, WIDTH, HEIGHT);
+        scene.getStylesheets().add(App.class.getResource("/caisse.css").toExternalForm());
+        stage.setScene(scene);
+        stage.setMinWidth(WIDTH);
+        stage.setMinHeight(HEIGHT);
         stage.show();
     }
 
@@ -77,14 +88,14 @@ public class App extends Application {
     private void showLogin() {
         phone.ifPresent(PhoneScanner::sendNowhere);
         LoginViewModel model = new LoginViewModel(api, background, Platform::runLater, this::showRegister);
-        root.getChildren().setAll(new LoginView(model));
+        AnimatedView.show(root, new LoginView(model));
     }
 
     private void showRegister(Session session) {
         RegisterViewModel model = new RegisterViewModel(api, session, background, Platform::runLater);
         RegisterView view = new RegisterView(model, session, cashSession -> openRegister(model, session));
         view.onLogOut(this::showLogin);
-        root.getChildren().setAll(view);
+        AnimatedView.show(root, view);
         model.load();
     }
 
@@ -102,10 +113,22 @@ public class App extends Application {
         HeldSalesViewModel held = new HeldSalesViewModel(api, session, cashSession, background, Platform::runLater);
         sale.whenHeldSalesChange(held::refresh);
         held.refresh();
-        BorderPane screen = new BorderPane(new SaleView(sale));
-        screen.setRight(new HeldSalesView(held, sale));
-        screen.setBottom(new CashView(cash));
-        phone.ifPresent(scanner -> screen.setTop(PhoneLinkView.opener(scanner::link)));
+        BorderPane screen = new BorderPane(workArea(sale, held));
+        screen.setBottom(new CashView(cash,
+                phone.map(scanner -> PhoneLinkView.opener(scanner::link)).stream().toArray(Node[]::new)));
         return screen;
+    }
+
+    private static Node workArea(SaleViewModel sale, HeldSalesViewModel held) {
+        HeldSalesView waiting = new HeldSalesView(held, sale);
+        VBox.setVgrow(waiting, Priority.ALWAYS);
+        VBox side = new VBox(GAP, new PaymentView(sale), waiting);
+        side.setPrefWidth(SIDE_WIDTH);
+        side.setMinWidth(SIDE_WIDTH);
+        SaleView basket = new SaleView(sale);
+        HBox.setHgrow(basket, Priority.ALWAYS);
+        HBox work = new HBox(GAP, basket, side);
+        work.getStyleClass().add("work");
+        return work;
     }
 }

@@ -5,70 +5,60 @@ import com.depottextile.caisse.api.Register;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.register.RegisterViewModel.State;
+import com.depottextile.caisse.ui.AnimatedView;
+import com.depottextile.caisse.ui.FormView;
+import com.depottextile.caisse.ui.TopBarView;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.collections.ListChangeListener;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
-import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
 public class RegisterView extends BorderPane {
 
-    private static final double SPACING = 12;
-    private static final double MARGIN = 24;
-    private static final double FORM_WIDTH = 360;
-    private static final String TITLE = "-fx-font-size: 22px; -fx-font-weight: bold;";
+    private static final double SPACING = 10;
+    private static final List<Integer> USUAL_FLOATS = List.of(3000, 5000, 10000);
 
-    private final Button logOut = new Button(Texts.get("register.log-out"));
+    private final TopBarView bar;
+    private final StackPane body = new StackPane();
     private final RegisterViewModel model;
     private final Function<CashSession, Node> openScreen;
 
     public RegisterView(RegisterViewModel model, Session session, Function<CashSession, Node> openScreen) {
         this.model = model;
         this.openScreen = openScreen;
-        setPadding(new Insets(MARGIN));
-        setTop(header(session));
-        Label message = new Label();
-        message.setWrapText(true);
-        message.setStyle("-fx-text-fill: #b00020;");
+        this.bar = new TopBarView(session.user(), Bindings.createStringBinding(
+                () -> describe(model.registerProperty().get()), model.registerProperty()));
+        setTop(bar);
+        setCenter(body);
+        Label message = FormView.message("message-bad");
         message.textProperty().bind(model.messageProperty());
-        Label notice = new Label();
-        notice.setWrapText(true);
-        notice.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        Label notice = FormView.message("message-ok");
         notice.textProperty().bind(model.noticeProperty());
-        setBottom(new VBox(notice, message));
-        model.stateProperty().addListener((property, before, now) -> setCenter(bodyFor(now)));
-        setCenter(bodyFor(model.stateProperty().get()));
+        VBox messages = new VBox(notice, message);
+        messages.getStyleClass().add("messages");
+        setBottom(messages);
+        model.stateProperty().addListener((property, before, now) -> AnimatedView.show(body, bodyFor(now)));
+        AnimatedView.show(body, bodyFor(model.stateProperty().get()));
     }
 
     public void onLogOut(Runnable action) {
-        logOut.setOnAction(event -> action.run());
-    }
-
-    private Node header(Session session) {
-        Label register = new Label();
-        register.textProperty().bind(Bindings.createStringBinding(
-                () -> describe(model.registerProperty().get()), model.registerProperty()));
-        Region gap = new Region();
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        Label cashier = new Label(Texts.get("register.cashier", session.user().displayName()));
-        HBox header = new HBox(SPACING, cashier, register, gap, logOut);
-        header.setAlignment(Pos.CENTER_LEFT);
-        return header;
+        bar.onLogOut(action);
     }
 
     private Node bodyFor(State state) {
         return switch (state) {
-            case LOADING -> centred(new Label(Texts.get("register.loading")));
+            case LOADING -> new Label(Texts.get("register.loading"));
             case CHOOSING -> choice();
             case CLOSED -> opening();
             case OPEN -> openScreen.apply(model.cashSessionProperty().get());
@@ -77,48 +67,60 @@ public class RegisterView extends BorderPane {
     }
 
     private Node choice() {
-        Label title = new Label(Texts.get("register.choose"));
-        title.setStyle(TITLE);
-        ListView<Register> list = new ListView<>(model.getRegisters());
-        list.setCellFactory(view -> new ListCell<>() {
-            @Override
-            protected void updateItem(Register item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty || item == null ? null : describe(item));
-            }
-        });
-        Button choose = new Button(Texts.get("register.choose.submit"));
-        choose.disableProperty().bind(list.getSelectionModel().selectedItemProperty().isNull());
-        choose.setOnAction(event -> model.choose(list.getSelectionModel().getSelectedItem()));
-        return centred(title, list, choose);
+        VBox tiles = new VBox(SPACING);
+        tiles.getChildren().setAll(tilesOf(model.getRegisters()));
+        model.getRegisters().addListener((ListChangeListener<Register>) change ->
+                tiles.getChildren().setAll(tilesOf(model.getRegisters())));
+        return new FormView(FormView.title("register.choose"), tiles);
+    }
+
+    private List<Button> tilesOf(List<Register> registers) {
+        return registers.stream().map(this::tile).collect(Collectors.toList());
+    }
+
+    private Button tile(Register register) {
+        Label code = new Label(register.code());
+        code.getStyleClass().add("tile-icon");
+        Button tile = new Button(describe(register), code);
+        tile.getStyleClass().add("tile");
+        tile.setMaxWidth(Double.MAX_VALUE);
+        tile.disableProperty().bind(model.busyProperty());
+        tile.setOnAction(event -> model.choose(register));
+        return tile;
     }
 
     private Node opening() {
-        Label title = new Label(Texts.get("register.closed"));
-        title.setStyle(TITLE);
         TextField openingFloat = new TextField();
-        openingFloat.setPromptText(Texts.get("register.float"));
         openingFloat.textProperty().bindBidirectional(model.openingFloatProperty());
         openingFloat.setOnAction(event -> model.openRegister());
         Button submit = new Button(Texts.get("register.open.submit"));
+        submit.getStyleClass().addAll("primary", "big");
         submit.setDefaultButton(true);
         submit.setMaxWidth(Double.MAX_VALUE);
         submit.disableProperty().bind(model.busyProperty());
         submit.setOnAction(event -> model.openRegister());
-        return centred(title, openingFloat, submit);
+        return new FormView(FormView.title("register.closed"), FormView.soft("register.closed.hint"),
+                FormView.labelled("register.float", openingFloat), usualFloats(), submit);
+    }
+
+    private HBox usualFloats() {
+        HBox row = new HBox(SPACING);
+        for (Integer amount : USUAL_FLOATS) {
+            Button quick = new Button(String.format(Locale.FRENCH, "%,d", amount));
+            quick.getStyleClass().add("quick");
+            quick.setMaxWidth(Double.MAX_VALUE);
+            quick.setOnAction(event -> model.openingFloatProperty().set(amount.toString()));
+            HBox.setHgrow(quick, Priority.ALWAYS);
+            row.getChildren().add(quick);
+        }
+        return row;
     }
 
     private Node unavailable() {
         Button retry = new Button(Texts.get("register.retry"));
+        retry.getStyleClass().add("primary");
         retry.setOnAction(event -> model.load());
-        return centred(retry);
-    }
-
-    private static Node centred(Node... content) {
-        VBox box = new VBox(SPACING, content);
-        box.setAlignment(Pos.CENTER);
-        box.setMaxWidth(FORM_WIDTH);
-        return box;
+        return retry;
     }
 
     private static String describe(Register register) {

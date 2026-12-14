@@ -62,6 +62,29 @@ class SaleViewModelTest {
     }
 
     @Test
+    void theExactAmountInCashIsTheTotalOfTheServerTypedTheFrenchWayAndNothingByCard() {
+        scan("A");
+        scan("A");
+        model.cardProperty().set("500");
+
+        model.payTheExactAmountInCash();
+
+        assertThat(model.cashProperty().get()).isEqualTo("3000,00");
+        assertThat(model.cardProperty().get()).isEmpty();
+    }
+
+    @Test
+    void withoutASaleTheExactAmountIsNothingEvenAfterASaleWasAbandoned() {
+        model.payTheExactAmountInCash();
+        assertThat(model.cashProperty().get()).isEqualTo("0");
+
+        scan("A");
+        model.abandon();
+        model.payTheExactAmountInCash();
+        assertThat(model.cashProperty().get()).isEqualTo("0");
+    }
+
+    @Test
     void everyScanCarriesItsOwnRequestId() {
         scan("A");
         scan("A");
