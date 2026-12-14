@@ -16,6 +16,13 @@ class TextsTest {
     }
 
     @Test
+    void theTextsOnlyTheHeldSalesPanelShowsExist() {
+        assertThat(Texts.get("held.label")).isEqualTo("Nom du client (facultatif)");
+        assertThat(Texts.get("held.hold")).isEqualTo("Mettre en attente");
+        assertThat(Texts.get("held.resume")).isEqualTo("Reprendre la vente choisie");
+    }
+
+    @Test
     void anUnknownTextIsAMistakeOfTheCodeNotAnEmptyLabel() {
         assertThatThrownBy(() -> Texts.get("no.such.text")).isInstanceOf(MissingResourceException.class);
     }

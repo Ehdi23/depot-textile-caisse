@@ -34,4 +34,10 @@ public interface DepotApi {
     Sale pay(Session session, UUID saleId, Payment payment);
 
     Sale abandon(Session session, UUID saleId);
+
+    Sale hold(Session session, UUID saleId, String label);
+
+    Sale resume(Session session, UUID saleId, UUID registerId);
+
+    List<HeldSale> heldSales(Session session, CashSession till);
 }

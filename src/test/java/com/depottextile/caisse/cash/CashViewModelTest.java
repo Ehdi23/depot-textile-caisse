@@ -372,7 +372,7 @@ class CashViewModelTest {
                 throw new ApiException(UNREACHABLE);
             }
             return isClosed ? report(new BigDecimal("5900"))
-                    : new CashSession(CASH_SESSION, UUID.randomUUID(), "OPEN", BigDecimal.TEN, null, null, null,
+                    : new CashSession(CASH_SESSION, UUID.randomUUID(), null, "OPEN", BigDecimal.TEN, null, null, null,
                             MORNING);
         }
 
@@ -388,7 +388,7 @@ class CashViewModelTest {
 
         private static CashSession report(BigDecimal counted) {
             BigDecimal expected = new BigDecimal("6000");
-            return new CashSession(CASH_SESSION, UUID.randomUUID(), "CLOSED", BigDecimal.TEN, expected, counted,
+            return new CashSession(CASH_SESSION, UUID.randomUUID(), null, "CLOSED", BigDecimal.TEN, expected, counted,
                     counted.subtract(expected), MORNING);
         }
     }

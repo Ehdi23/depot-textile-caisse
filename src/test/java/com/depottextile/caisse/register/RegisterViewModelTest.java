@@ -217,7 +217,7 @@ class RegisterViewModelTest {
         model.openRegister();
         assertThat(model.messageProperty().get()).isNotEmpty();
 
-        model.closed(new CashSession(UUID.randomUUID(), FIRST.id(), "CLOSED", BigDecimal.TEN, BigDecimal.TEN,
+        model.closed(new CashSession(UUID.randomUUID(), FIRST.id(), null, "CLOSED", BigDecimal.TEN, BigDecimal.TEN,
                 BigDecimal.TEN, BigDecimal.ZERO, MORNING));
 
         assertThat(model.messageProperty().get()).isEmpty();
@@ -229,7 +229,7 @@ class RegisterViewModelTest {
         RegisterViewModel model = closedRegister();
         model.openingFloatProperty().set("5000");
         model.openRegister();
-        CashSession report = new CashSession(UUID.randomUUID(), FIRST.id(), "CLOSED", new BigDecimal("5000"),
+        CashSession report = new CashSession(UUID.randomUUID(), FIRST.id(), null, "CLOSED", new BigDecimal("5000"),
                 new BigDecimal("6000.00"), new BigDecimal("5900.00"), new BigDecimal("-100.00"), MORNING);
 
         model.closed(report);
@@ -264,8 +264,8 @@ class RegisterViewModelTest {
     }
 
     private static CashSession cashSession(Register register, String openingFloat) {
-        return new CashSession(UUID.randomUUID(), register.id(), "OPEN", new BigDecimal(openingFloat), null, null, null,
-                MORNING);
+        return new CashSession(UUID.randomUUID(), register.id(), null, "OPEN", new BigDecimal(openingFloat), null,
+                null, null, MORNING);
     }
 
     private static final class FakeApi extends UnusedDepotApi {
@@ -296,8 +296,8 @@ class RegisterViewModelTest {
             if (openingRefusal != null) {
                 throw new ApiException(openingRefusal);
             }
-            open = Optional.of(new CashSession(UUID.randomUUID(), registerId, "OPEN", openingFloat, null, null, null,
-                    MORNING));
+            open = Optional.of(new CashSession(UUID.randomUUID(), registerId, null, "OPEN", openingFloat, null, null,
+                    null, MORNING));
             return open.get();
         }
 

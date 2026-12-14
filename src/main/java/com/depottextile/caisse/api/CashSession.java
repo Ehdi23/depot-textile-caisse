@@ -9,6 +9,7 @@ import java.util.UUID;
 public record CashSession(
         UUID id,
         UUID registerId,
+        UUID storeId,
         String status,
         BigDecimal openingFloat,
         BigDecimal expectedCash,

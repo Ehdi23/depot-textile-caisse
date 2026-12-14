@@ -29,7 +29,9 @@ import javafx.collections.ObservableList;
  */
 public class SaleViewModel {
 
+    private static final String OPEN = "OPEN";
     private static final String PAID = "COMPLETED";
+    private static final String HELD = "HELD";
 
     private final ObservableList<SaleLine> lines = FXCollections.observableArrayList();
     private final StringProperty total = new SimpleStringProperty(Money.format(BigDecimal.ZERO));
@@ -45,6 +47,7 @@ public class SaleViewModel {
     private final UUID registerId;
     private final Executor background;
     private final Executor screen;
+    private Runnable heldSalesChanged = () -> { };
     private UUID saleId;
 
     public SaleViewModel(DepotApi api, Session session, UUID registerId, Executor background, Executor screen) {
@@ -89,6 +92,10 @@ public class SaleViewModel {
 
     public boolean hasArticles() {
         return !lines.isEmpty();
+    }
+
+    public void whenHeldSalesChange(Runnable listener) {
+        heldSalesChanged = listener;
     }
 
     public void scan() {
@@ -153,6 +160,61 @@ public class SaleViewModel {
         return null;
     }
 
+    public void hold(String label) {
+        if (!hasArticles()) {
+            message.set(Texts.get("sale.empty"));
+            return;
+        }
+        act(id -> api.hold(session, id, label), false);
+    }
+
+    public void resume(UUID heldSaleId) {
+        if (hasArticles()) {
+            message.set(Texts.get("sale.resume.busy"));
+            return;
+        }
+        if (busy.get()) {
+            return;
+        }
+        busy.set(true);
+        message.set("");
+        notice.set("");
+        background.execute(() -> take(heldSaleId));
+    }
+
+    private void take(UUID heldSaleId) {
+        try {
+            adopt(api.resume(session, heldSaleId, registerId), "");
+        } catch (ApiException refusal) {
+            adoptIfResumedAfterAll(heldSaleId, refusal);
+        }
+        screen.execute(heldSalesChanged);
+    }
+
+    /** A lost answer does not say whether the sale was resumed: unless a reading says so, it is left alone. */
+    private void adoptIfResumedAfterAll(UUID heldSaleId, ApiException refusal) {
+        Optional<Sale> resumed = refusal.isNoAnswer() ? readIfOpen(heldSaleId) : Optional.empty();
+        if (resumed.isPresent()) {
+            adopt(resumed.get(), refusal.getMessage());
+        } else {
+            screen.execute(() -> finish(refusal.getMessage()));
+        }
+    }
+
+    private Optional<Sale> readIfOpen(UUID id) {
+        try {
+            Sale current = api.sale(session, id);
+            return OPEN.equals(current.status()) ? Optional.of(current) : Optional.empty();
+        } catch (ApiException stillLost) {
+            return Optional.empty();
+        }
+    }
+
+    private void adopt(Sale sale, String refusal) {
+        saleId = sale.id();
+        screen.execute(() -> show(sale, refusal));
+    }
+
     /** One action at a time: a second click or a second scan while one is on its way does nothing. */
     private void act(Function<UUID, Sale> action, boolean startsASale) {
         if (busy.get() || saleId == null && !startsASale) {
@@ -186,7 +248,7 @@ public class SaleViewModel {
     }
 
     private void show(Sale sale, String refusal) {
-        if (sale == null || !"OPEN".equals(sale.status())) {
+        if (sale == null || !OPEN.equals(sale.status())) {
             close(sale);
         } else {
             lines.setAll(sale.lines());
@@ -198,6 +260,9 @@ public class SaleViewModel {
     private void close(Sale sale) {
         if (sale != null && PAID.equals(sale.status())) {
             notice.set(Texts.get("sale.paid", sale.number(), Money.format(sale.changeGiven())));
+        }
+        if (sale != null && HELD.equals(sale.status())) {
+            heldSalesChanged.run();
         }
         saleId = null;
         lines.clear();
