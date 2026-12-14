@@ -54,6 +54,11 @@ public class UnusedDepotApi implements DepotApi {
     }
 
     @Override
+    public Article article(Session session, String code) {
+        throw new AssertionError("article " + code);
+    }
+
+    @Override
     public Sale scan(Session session, UUID saleId, Scan scan) {
         throw new UnsupportedOperationException();
     }

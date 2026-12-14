@@ -13,9 +13,19 @@ import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
+import com.depottextile.caisse.sale.SaleDesk;
 import com.depottextile.caisse.sale.SaleView;
 import com.depottextile.caisse.sale.SaleViewModel;
+import com.depottextile.caisse.scanner.LanAddress;
+import com.depottextile.caisse.scanner.PhoneLinkView;
+import com.depottextile.caisse.scanner.PhoneScanner;
+import com.depottextile.caisse.scanner.ScannerCertificate;
+import com.depottextile.caisse.settings.PhoneScannerPort;
 import com.depottextile.caisse.settings.ServerAddress;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.file.Path;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javafx.application.Application;
@@ -38,10 +48,13 @@ public class App extends Application {
     });
     private final StackPane root = new StackPane();
     private DepotApi api;
+    private Optional<PhoneScanner> phone = Optional.empty();
 
     @Override
     public void start(Stage stage) {
         api = new HttpDepotApi(ServerAddress.from(System.getProperty(ServerAddress.PROPERTY)));
+        PhoneScannerPort.from(System.getProperty(PhoneScannerPort.PROPERTY))
+                .ifPresent(port -> phone = Optional.of(phoneScannerOn(port)));
         showLogin();
         stage.setTitle(Texts.get("app.title"));
         stage.setScene(new Scene(root, WIDTH, HEIGHT));
@@ -50,10 +63,19 @@ public class App extends Application {
 
     @Override
     public void stop() {
+        phone.ifPresent(PhoneScanner::close);
         background.shutdownNow();
     }
 
+    private static PhoneScanner phoneScannerOn(int port) {
+        InetAddress address = LanAddress.of(LanAddress.ofThisComputer());
+        Path folder = Path.of(System.getProperty("user.home"), ".depot-textile-caisse");
+        return new PhoneScanner(new InetSocketAddress(address, port),
+                new ScannerCertificate(folder).contextFor(address.getHostAddress()), Platform::runLater);
+    }
+
     private void showLogin() {
+        phone.ifPresent(PhoneScanner::sendNowhere);
         LoginViewModel model = new LoginViewModel(api, background, Platform::runLater, this::showRegister);
         root.getChildren().setAll(new LoginView(model));
     }
@@ -72,13 +94,18 @@ public class App extends Application {
                 Platform::runLater);
         CashViewModel cash = new CashViewModel(api, session, cashSession.id(), background, Platform::runLater);
         cash.whileASaleIsInProgress(sale::hasArticles);
-        cash.whenClosed(model::closed);
+        cash.whenClosed(closing -> {
+            phone.ifPresent(PhoneScanner::sendNowhere);
+            model.closed(closing);
+        });
+        phone.ifPresent(scanner -> scanner.sendTo(new SaleDesk(api, session, sale)));
         HeldSalesViewModel held = new HeldSalesViewModel(api, session, cashSession, background, Platform::runLater);
         sale.whenHeldSalesChange(held::refresh);
         held.refresh();
         BorderPane screen = new BorderPane(new SaleView(sale));
         screen.setRight(new HeldSalesView(held, sale));
         screen.setBottom(new CashView(cash));
+        phone.ifPresent(scanner -> screen.setTop(PhoneLinkView.opener(scanner::link)));
         return screen;
     }
 }

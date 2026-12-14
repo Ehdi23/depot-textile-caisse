@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{scanner.title}}</title>
+<style>
+body{margin:0;background:#111;color:#fff;font-family:sans-serif;text-align:center}
+#view{position:relative}
+video{display:block;width:100%;height:55vh;object-fit:cover}
+#aim{position:absolute;left:25%;top:25%;width:50%;height:50%;border:3px solid #4caf50;border-radius:10px;box-sizing:border-box}
+#status{font-size:1.3em;padding:.7em;min-height:3.4em;white-space:pre-line}
+button{font-size:1.3em;padding:.7em 1.4em}
+#send{display:block;width:90%;margin:0 auto;background:#4caf50;color:#fff;border:0;border-radius:10px;font-weight:bold}
+#send:disabled{background:#444;color:#888}
+</style>
+</head>
+<body>
+<div id="view"><video id="video" playsinline muted></video><div id="aim"></div></div>
+<div id="status">{{scanner.hint}}</div>
+<button id="send" hidden disabled>{{scanner.send}}</button>
+<button id="start">{{scanner.start}}</button>
+<span hidden id="t-ready">{{scanner.ready}}</span>
+<span hidden id="t-searching">{{scanner.searching}}</span>
+<span hidden id="t-sending">{{scanner.sending}}</span>
+<span hidden id="t-relink">{{scanner.relink}}</span>
+<span hidden id="t-refused">{{scanner.refused}}</span>
+<span hidden id="t-unreachable">{{scanner.unreachable}}</span>
+<span hidden id="t-unsupported">{{scanner.unsupported}}</span>
+<span hidden id="t-camera">{{scanner.camera-refused}}</span>
+<script>
+const video = document.getElementById('video');
+const status = document.getElementById('status');
+const start = document.getElementById('start');
+const sendButton = document.getElementById('send');
+const text = id => document.getElementById(id).textContent;
+const say = sentence => { status.textContent = sentence; };
+const WANTED = ['ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code'];
+const SAME_AGAIN_AFTER = 1000;
+const REFUSED_AGAIN_AFTER = 3000;
+const KEY = new URLSearchParams(location.hash.slice(1)).get('k');
+let proposed = '';
+let pending = null;
+let inFlight = false;
+let held = {code: '', until: 0};
+
+function hold(code, delay) {
+  held = {code, until: Date.now() + delay};
+}
+
+function aimed(found) {
+  const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+  const reachX = video.clientWidth / scale / 4;
+  const reachY = video.clientHeight / scale / 4;
+  let best = null;
+  let bestDistance = Infinity;
+  for (const code of found) {
+    const box = code.boundingBox;
+    const dx = box.x + box.width / 2 - video.videoWidth / 2;
+    const dy = box.y + box.height / 2 - video.videoHeight / 2;
+    if (Math.abs(dx) > reachX || Math.abs(dy) > reachY) continue;
+    if (dx * dx + dy * dy < bestDistance) { best = code; bestDistance = dx * dx + dy * dy; }
+  }
+  return best;
+}
+
+function post(path, headers, body) {
+  return fetch(path, {method: 'POST', headers: {'X-Depot-Scanner': KEY, ...headers}, body});
+}
+
+function sayAnswer(answer, said, code) {
+  if (answer.status === 404) say(text('t-relink'));
+  else if (answer.status === 400) say(text('t-refused') + ' ' + code);
+  else say(said);
+}
+
+async function send(sending) {
+  inFlight = true;
+  sendButton.disabled = true;
+  say(text('t-sending'));
+  const headers = {'X-Depot-Request': sending.id};
+  try {
+    const answer = await post('/scan', headers, sending.code).catch(() => post('/scan', headers, sending.code));
+    const said = await answer.text();
+    pending = null;
+    if (answer.status === 200 && navigator.vibrate) navigator.vibrate(80);
+    sayAnswer(answer, said, sending.code);
+  } catch (failure) {
+    pending = sending;
+    sendButton.disabled = false;
+    say(text('t-unreachable'));
+  } finally {
+    hold(sending.code, SAME_AGAIN_AFTER);
+    inFlight = false;
+  }
+}
+
+async function propose(code) {
+  proposed = code;
+  pending = null;
+  sendButton.disabled = true;
+  say(text('t-searching'));
+  let answer;
+  let article;
+  try {
+    answer = await post('/article', {}, code);
+    article = await answer.text();
+  } catch (failure) {
+    if (proposed === code) { proposed = ''; hold(code, REFUSED_AGAIN_AFTER); say(text('t-unreachable')); }
+    return;
+  }
+  if (proposed !== code) return;
+  if (answer.status === 200) { say(article); sendButton.disabled = false; return; }
+  proposed = '';
+  hold(code, REFUSED_AGAIN_AFTER);
+  sayAnswer(answer, article, code);
+}
+
+async function look(detector) {
+  if (inFlight) return;
+  let found = [];
+  try { found = await detector.detect(video); } catch (failure) { return; }
+  const code = aimed(found);
+  if (!code || inFlight || code.rawValue === proposed) return;
+  if (pending && pending.code === code.rawValue) return;
+  if (code.rawValue === held.code && Date.now() < held.until) return;
+  propose(code.rawValue);
+}
+
+sendButton.onclick = () => {
+  const sending = pending || (proposed && {code: proposed, id: crypto.randomUUID()});
+  if (!sending || inFlight) return;
+  proposed = '';
+  send(sending);
+};
+
+start.onclick = async () => {
+  if (!('BarcodeDetector' in window)) { say(text('t-unsupported')); return; }
+  const supported = await BarcodeDetector.getSupportedFormats();
+  const formats = WANTED.filter(format => supported.includes(format));
+  if (!formats.length) { say(text('t-unsupported')); return; }
+  start.hidden = true;
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
+    await video.play();
+  } catch (failure) {
+    say(text('t-camera'));
+    start.hidden = false;
+    return;
+  }
+  const detector = new BarcodeDetector({formats});
+  say(text('t-ready'));
+  sendButton.hidden = false;
+  setInterval(() => look(detector), 150);
+};
+</script>
+</body>
+</html>

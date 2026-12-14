@@ -103,6 +103,11 @@ public class SaleViewModel {
         if (code.isEmpty()) {
             return;
         }
+        scan.set("");
+        scanned(code);
+    }
+
+    public void scanned(String code) {
         Scan request = new Scan(UUID.randomUUID(), code);
         act(id -> scanOnceMoreIfLost(id, request), true);
     }
@@ -272,7 +277,6 @@ public class SaleViewModel {
     }
 
     private void finish(String refusal) {
-        scan.set("");
         busy.set(false);
         message.set(refusal);
     }

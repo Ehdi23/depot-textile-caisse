@@ -9,6 +9,7 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -106,6 +107,11 @@ public class HttpDepotApi implements DepotApi {
     }
 
     @Override
+    public Article article(Session session, String code) {
+        return read(send(as(session, get("/api/variants/by-barcode/" + asPathSegment(code)))), Article.class);
+    }
+
+    @Override
     public Sale scan(Session session, UUID saleId, Scan scan) {
         String lines = SALES + "/" + saleId + "/lines";
         Map<String, String> body = Map.of("requestId", scan.requestId().toString(), "scan", scan.code());
@@ -157,6 +163,10 @@ public class HttpDepotApi implements DepotApi {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record HeldSales(List<HeldSale> content) {
+    }
+
+    private static String asPathSegment(String text) {
+        return URLEncoder.encode(text, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
     private static String pathOf(SaleLineRef line) {

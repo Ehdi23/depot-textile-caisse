@@ -313,6 +313,29 @@ class HttpDepotApiTest {
     }
 
     @Test
+    void anArticleIsLookedUpByItsBarcodeWithTheTokenAndAnUnknownCodeIsTheSentenceOfTheServer() {
+        status = 200;
+        answer = """
+                {"id": "60000000-0000-0000-0000-000000000001", "sku": "DEMO-TS-01", "barcode": "6130000000015",
+                 "size": "M", "colour": "Noir", "productName": "T-shirt coton", "salePrice": 1500.00, "active": true}
+                """;
+
+        Article article = api().article(SESSION, "6130000000015");
+
+        assertThat(article).isEqualTo(new Article("T-shirt coton", "M", "Noir", new BigDecimal("1500.00")));
+        assertThat(received.get(0)).startsWith("GET /api/variants/by-barcode/6130000000015 ");
+        assertThat(authorizations).containsExactly("Bearer " + SESSION.accessToken());
+
+        api().article(SESSION, "a b/../c?d");
+        assertThat(received.get(1)).startsWith("GET /api/variants/by-barcode/a%20b%2F..%2Fc%3Fd ");
+
+        status = 404;
+        answer = "{\"detail\": \"Aucun article ne correspond à ce code.\"}";
+        assertThatThrownBy(() -> api().article(SESSION, "0000")).isInstanceOf(ApiException.class)
+                .hasMessage("Aucun article ne correspond à ce code.");
+    }
+
+    @Test
     void aSaleWithoutLinesIsAnEmptyBasketAndARefusedStepIsTheSentenceOfTheServer() {
         UUID sale = UUID.randomUUID();
         status = 201;

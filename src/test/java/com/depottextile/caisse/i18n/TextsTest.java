@@ -23,6 +23,15 @@ class TextsTest {
     }
 
     @Test
+    void theTextsOnlyThePhoneLinkWindowShowsExist() {
+        assertThat(Texts.get("scanner.link.open")).isEqualTo("Scanner avec un téléphone");
+        assertThat(Texts.get("scanner.link.title")).isEqualTo("Relier un téléphone");
+        assertThat(Texts.get("scanner.link.steps")).contains("Wi-Fi de la boutique")
+                .contains("« Continuer vers le site »");
+        assertThat(Texts.get("scanner.no-network")).contains("aucun réseau local");
+    }
+
+    @Test
     void anUnknownTextIsAMistakeOfTheCodeNotAnEmptyLabel() {
         assertThatThrownBy(() -> Texts.get("no.such.text")).isInstanceOf(MissingResourceException.class);
     }
