@@ -6,6 +6,8 @@ import com.depottextile.caisse.api.HttpDepotApi;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.cash.CashView;
 import com.depottextile.caisse.cash.CashViewModel;
+import com.depottextile.caisse.held.HeldSalesView;
+import com.depottextile.caisse.held.HeldSalesViewModel;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
@@ -71,7 +73,11 @@ public class App extends Application {
         CashViewModel cash = new CashViewModel(api, session, cashSession.id(), background, Platform::runLater);
         cash.whileASaleIsInProgress(sale::hasArticles);
         cash.whenClosed(model::closed);
+        HeldSalesViewModel held = new HeldSalesViewModel(api, session, cashSession, background, Platform::runLater);
+        sale.whenHeldSalesChange(held::refresh);
+        held.refresh();
         BorderPane screen = new BorderPane(new SaleView(sale));
+        screen.setRight(new HeldSalesView(held, sale));
         screen.setBottom(new CashView(cash));
         return screen;
     }

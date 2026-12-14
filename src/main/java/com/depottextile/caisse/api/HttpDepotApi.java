@@ -1,6 +1,7 @@
 package com.depottextile.caisse.api;
 
 import com.depottextile.caisse.i18n.Texts;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -133,6 +134,29 @@ public class HttpDepotApi implements DepotApi {
     @Override
     public Sale abandon(Session session, UUID saleId) {
         return read(send(as(session, request(SALES + "/" + saleId).DELETE())), Sale.class);
+    }
+
+    @Override
+    public Sale hold(Session session, UUID saleId, String label) {
+        Map<String, String> body = label == null ? Map.of() : Map.of("label", label);
+        return read(send(as(session, post(SALES + "/" + saleId + "/hold", body))), Sale.class);
+    }
+
+    @Override
+    public Sale resume(Session session, UUID saleId, UUID registerId) {
+        Map<String, String> body = Map.of("registerId", registerId.toString());
+        return read(send(as(session, post(SALES + "/" + saleId + "/resume", body))), Sale.class);
+    }
+
+    @Override
+    public List<HeldSale> heldSales(Session session, CashSession till) {
+        String ofRegister = SALES + "/held" + WHOLE_LIST + "&storeId=" + till.storeId() + "&registerId="
+                + till.registerId();
+        return read(send(as(session, get(ofRegister))), HeldSales.class).content();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record HeldSales(List<HeldSale> content) {
     }
 
     private static String pathOf(SaleLineRef line) {

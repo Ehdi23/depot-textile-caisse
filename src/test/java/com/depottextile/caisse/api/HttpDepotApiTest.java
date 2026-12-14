@@ -10,6 +10,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -270,6 +271,45 @@ class HttpDepotApiTest {
         assertThat(started.changeGiven()).isEqualByComparingTo("500.00");
         assertThat(started.lines()).containsExactly(new SaleLine(line, "T-shirt coton", "M", "Noir",
                 new BigDecimal("1500.00"), 2, new BigDecimal("3000.00"), true));
+    }
+
+    @Test
+    void holdingListingAndResumingCallTheirAddressesWithTheTokenAndReadTheHeldSales() {
+        UUID sale = UUID.fromString("40000000-0000-0000-0000-000000000002");
+        UUID cashSession = UUID.fromString("30000000-0000-0000-0000-000000000002");
+        String heldOfTheRegister = "/api/sales/held?size=200&storeId=" + STORE + "&registerId=" + REGISTER;
+        status = 200;
+        answer = "{\"id\": \"%s\", \"status\": \"HELD\", \"total\": 1500.00}".formatted(sale);
+        answers.put("/api/cash-sessions/" + cashSession, """
+                {"id": "%s", "registerId": "%s", "storeId": "%s", "status": "OPEN"}
+                """.formatted(cashSession, REGISTER, STORE));
+        answers.put(heldOfTheRegister, """
+                {"content": [{"id": "%s", "holdLabel": "Cliente robe", "total": 1500.00, "cashierId": "%s",
+                              "createdAt": "2026-12-14T08:05:00Z"},
+                             {"id": "%s", "total": 4800.00, "createdAt": "2026-12-14T09:00:00Z"}],
+                 "page": {"totalElements": 2}}
+                """.formatted(sale, cashSession, cashSession));
+        CashSession till = api().cashSession(SESSION, cashSession);
+
+        Sale held = api().hold(SESSION, sale, "Cliente robe");
+        api().hold(SESSION, sale, null);
+        List<HeldSale> waiting = api().heldSales(SESSION, till);
+        Sale resumed = api().resume(SESSION, sale, REGISTER);
+
+        assertThat(till.storeId()).hasToString(STORE);
+        assertThat(received).hasSize(5);
+        assertThat(received.get(1)).isEqualTo("POST /api/sales/" + sale + "/hold application/json "
+                + "{\"label\":\"Cliente robe\"}");
+        assertThat(received.get(2)).isEqualTo("POST /api/sales/" + sale + "/hold application/json {}");
+        assertThat(received.get(3)).startsWith("GET " + heldOfTheRegister + " ");
+        assertThat(received.get(4)).isEqualTo("POST /api/sales/" + sale + "/resume application/json "
+                + "{\"registerId\":\"" + REGISTER + "\"}");
+        assertThat(authorizations).hasSize(5).containsOnly("Bearer jeton-secret");
+        assertThat(held.status()).isEqualTo("HELD");
+        assertThat(resumed.id()).isEqualTo(sale);
+        assertThat(waiting).containsExactly(
+                new HeldSale(sale, "Cliente robe", new BigDecimal("1500.00"), Instant.parse("2026-12-14T08:05:00Z")),
+                new HeldSale(cashSession, null, new BigDecimal("4800.00"), Instant.parse("2026-12-14T09:00:00Z")));
     }
 
     @Test

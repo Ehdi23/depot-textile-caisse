@@ -77,4 +77,19 @@ public class UnusedDepotApi implements DepotApi {
     public Sale abandon(Session session, UUID saleId) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Sale hold(Session session, UUID saleId, String label) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Sale resume(Session session, UUID saleId, UUID registerId) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public List<HeldSale> heldSales(Session session, CashSession till) {
+        throw new UnsupportedOperationException();
+    }
 }
