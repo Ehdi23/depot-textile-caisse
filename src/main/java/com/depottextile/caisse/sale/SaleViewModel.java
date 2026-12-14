@@ -107,6 +107,11 @@ public class SaleViewModel {
         act(id -> scanOnceMoreIfLost(id, request), true);
     }
 
+    public void scanned(String code) {
+        scan.set(code);
+        scan();
+    }
+
     /** The same request id on the second try: the server counts the article once, whichever answer was lost. */
     private Sale scanOnceMoreIfLost(UUID id, Scan request) {
         try {

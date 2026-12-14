@@ -50,6 +50,18 @@ class SaleViewModelTest {
     }
 
     @Test
+    void aCodeSentByThePhoneIsScannedLikeOneTypedInTheField() {
+        model.scanProperty().set("saisie en cours");
+
+        model.scanned("6130000000015");
+
+        assertThat(shop.calls).containsExactly("start " + REGISTER, "scan 6130000000015");
+        assertThat(model.getLines()).singleElement()
+                .satisfies(line -> assertThat(line.productName()).isEqualTo("Article 6130000000015"));
+        assertThat(model.scanProperty().get()).isEmpty();
+    }
+
+    @Test
     void everyScanCarriesItsOwnRequestId() {
         scan("A");
         scan("A");
