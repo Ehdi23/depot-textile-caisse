@@ -45,6 +45,18 @@ class ScannerCertificateTest {
     }
 
     @Test
+    void aFolderLeftOpenByAnEarlierStartIsClosedAgain() throws Exception {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        new ScannerCertificate(home).storeFor("127.0.0.1");
+        Files.setPosixFilePermissions(home, Set.of(PosixFilePermission.values()));
+
+        new ScannerCertificate(home).storeFor("127.0.0.1");
+
+        assertThat(Files.getPosixFilePermissions(home)).isEqualTo(Set.of(PosixFilePermission.OWNER_READ,
+                PosixFilePermission.OWNER_WRITE, PosixFilePermission.OWNER_EXECUTE));
+    }
+
+    @Test
     void theNextStartsReuseItSoThatThePhoneIsWarnedOnce() throws Exception {
         X509Certificate first = certificateOf(new ScannerCertificate(home).storeFor("127.0.0.1"));
         X509Certificate second = certificateOf(new ScannerCertificate(home).storeFor("127.0.0.1"));

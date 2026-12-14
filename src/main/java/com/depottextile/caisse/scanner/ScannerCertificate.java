@@ -42,6 +42,10 @@ public final class ScannerCertificate {
     KeyStore storeFor(String host) {
         Path file = folder.resolve(ALIAS + "-" + host + ".p12");
         try {
+            Files.createDirectories(folder);
+            if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+                Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+            }
             if (!Files.exists(file)) {
                 make(host, file);
             }
@@ -66,10 +70,6 @@ public final class ScannerCertificate {
     }
 
     private void make(String host, Path file) throws IOException {
-        Files.createDirectories(folder);
-        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
-            Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
-        }
         byte[] secret = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(secret);
         Files.writeString(secretFileOf(host), HexFormat.of().formatHex(secret));
