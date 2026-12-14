@@ -46,7 +46,7 @@ public final class ScannerCertificate {
             if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
                 Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
             }
-            if (!Files.exists(file)) {
+            if (!Files.exists(file) || !Files.exists(secretFileOf(host))) {
                 make(host, file);
             }
             KeyStore store = KeyStore.getInstance("PKCS12");
@@ -70,6 +70,7 @@ public final class ScannerCertificate {
     }
 
     private void make(String host, Path file) throws IOException {
+        Files.deleteIfExists(file);
         byte[] secret = new byte[SECRET_BYTES];
         new SecureRandom().nextBytes(secret);
         Files.writeString(secretFileOf(host), HexFormat.of().formatHex(secret));
@@ -81,6 +82,10 @@ public final class ScannerCertificate {
         String said = new String(keytool.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (keytool.onExit().join().exitValue() != 0) {
             throw new IllegalStateException("keytool could not make the certificate: " + said);
+        }
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("rw-------"));
+            Files.setPosixFilePermissions(secretFileOf(host), PosixFilePermissions.fromString("rw-------"));
         }
     }
 }

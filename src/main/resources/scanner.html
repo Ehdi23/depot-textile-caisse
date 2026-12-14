@@ -22,6 +22,8 @@ button{font-size:1.3em;padding:.7em 1.4em}
 <button id="start">{{scanner.start}}</button>
 <span hidden id="t-ready">{{scanner.ready}}</span>
 <span hidden id="t-searching">{{scanner.searching}}</span>
+<span hidden id="t-sending">{{scanner.sending}}</span>
+<span hidden id="t-relink">{{scanner.relink}}</span>
 <span hidden id="t-refused">{{scanner.refused}}</span>
 <span hidden id="t-unreachable">{{scanner.unreachable}}</span>
 <span hidden id="t-unsupported">{{scanner.unsupported}}</span>
@@ -35,54 +37,62 @@ const text = id => document.getElementById(id).textContent;
 const say = sentence => { status.textContent = sentence; };
 const WANTED = ['ean_13', 'ean_8', 'upc_a', 'code_128', 'qr_code'];
 const SAME_AGAIN_AFTER = 1000;
-const KEY = new URLSearchParams(location.search).get('k');
+const REFUSED_AGAIN_AFTER = 3000;
+const KEY = new URLSearchParams(location.hash.slice(1)).get('k');
 let proposed = '';
-let sent = '';
-let sentAt = 0;
 let pending = null;
+let inFlight = false;
+let held = {code: '', until: 0};
+
+function hold(code, delay) {
+  held = {code, until: Date.now() + delay};
+}
 
 function aimed(found) {
-  const centreX = video.videoWidth / 2;
-  const centreY = video.videoHeight / 2;
+  const scale = Math.max(video.clientWidth / video.videoWidth, video.clientHeight / video.videoHeight);
+  const reachX = video.clientWidth / scale / 4;
+  const reachY = video.clientHeight / scale / 4;
   let best = null;
   let bestDistance = Infinity;
   for (const code of found) {
     const box = code.boundingBox;
-    const dx = box.x + box.width / 2 - centreX;
-    const dy = box.y + box.height / 2 - centreY;
-    if (Math.abs(dx) > video.videoWidth / 4 || Math.abs(dy) > video.videoHeight / 4) continue;
+    const dx = box.x + box.width / 2 - video.videoWidth / 2;
+    const dy = box.y + box.height / 2 - video.videoHeight / 2;
+    if (Math.abs(dx) > reachX || Math.abs(dy) > reachY) continue;
     if (dx * dx + dy * dy < bestDistance) { best = code; bestDistance = dx * dx + dy * dy; }
   }
   return best;
 }
 
-async function post(path, headers, body) {
+function post(path, headers, body) {
   return fetch(path, {method: 'POST', headers: {'X-Depot-Scanner': KEY, ...headers}, body});
 }
 
+function sayAnswer(answer, said, code) {
+  if (answer.status === 404) say(text('t-relink'));
+  else if (answer.status === 400) say(text('t-refused') + ' ' + code);
+  else say(said);
+}
+
 async function send(sending) {
+  inFlight = true;
+  sendButton.disabled = true;
+  say(text('t-sending'));
   const headers = {'X-Depot-Request': sending.id};
-  let answer;
   try {
-    answer = await post('/scan', headers, sending.code).catch(() => post('/scan', headers, sending.code));
+    const answer = await post('/scan', headers, sending.code).catch(() => post('/scan', headers, sending.code));
+    const said = await answer.text();
+    pending = null;
+    if (answer.status === 200 && navigator.vibrate) navigator.vibrate(80);
+    sayAnswer(answer, said, sending.code);
   } catch (failure) {
     pending = sending;
     sendButton.disabled = false;
     say(text('t-unreachable'));
-    return;
+  } finally {
+    hold(sending.code, SAME_AGAIN_AFTER);
+    inFlight = false;
   }
-  const said = await answer.text();
-  if (answer.status === 200 && navigator.vibrate) navigator.vibrate(80);
-  say(answer.status === 200 || answer.status === 409 ? said : text('t-refused') + ' ' + sending.code);
-}
-
-async function look(detector) {
-  let found = [];
-  try { found = await detector.detect(video); } catch (failure) { return; }
-  const code = aimed(found);
-  if (!code || code.rawValue === proposed) return;
-  if (code.rawValue === sent && Date.now() - sentAt < SAME_AGAIN_AFTER) return;
-  propose(code.rawValue);
 }
 
 async function propose(code) {
@@ -96,28 +106,39 @@ async function propose(code) {
     answer = await post('/article', {}, code);
     article = await answer.text();
   } catch (failure) {
-    if (proposed === code) { proposed = ''; say(text('t-unreachable')); }
+    if (proposed === code) { proposed = ''; hold(code, REFUSED_AGAIN_AFTER); say(text('t-unreachable')); }
     return;
   }
   if (proposed !== code) return;
   if (answer.status === 200) { say(article); sendButton.disabled = false; return; }
   proposed = '';
-  say(answer.status === 409 ? article : text('t-refused') + ' ' + code);
+  hold(code, REFUSED_AGAIN_AFTER);
+  sayAnswer(answer, article, code);
+}
+
+async function look(detector) {
+  if (inFlight) return;
+  let found = [];
+  try { found = await detector.detect(video); } catch (failure) { return; }
+  const code = aimed(found);
+  if (!code || inFlight || code.rawValue === proposed) return;
+  if (pending && pending.code === code.rawValue) return;
+  if (code.rawValue === held.code && Date.now() < held.until) return;
+  propose(code.rawValue);
 }
 
 sendButton.onclick = () => {
   const sending = pending || (proposed && {code: proposed, id: crypto.randomUUID()});
-  if (!sending) return;
-  sent = sending.code;
-  sentAt = Date.now();
+  if (!sending || inFlight) return;
   proposed = '';
-  pending = null;
-  sendButton.disabled = true;
   send(sending);
 };
 
 start.onclick = async () => {
   if (!('BarcodeDetector' in window)) { say(text('t-unsupported')); return; }
+  const supported = await BarcodeDetector.getSupportedFormats();
+  const formats = WANTED.filter(format => supported.includes(format));
+  if (!formats.length) { say(text('t-unsupported')); return; }
   start.hidden = true;
   try {
     video.srcObject = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}});
@@ -127,8 +148,7 @@ start.onclick = async () => {
     start.hidden = false;
     return;
   }
-  const supported = await BarcodeDetector.getSupportedFormats();
-  const detector = new BarcodeDetector({formats: WANTED.filter(format => supported.includes(format))});
+  const detector = new BarcodeDetector({formats});
   say(text('t-ready'));
   sendButton.hidden = false;
   setInterval(() => look(detector), 150);

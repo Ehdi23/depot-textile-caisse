@@ -103,13 +103,13 @@ public class SaleViewModel {
         if (code.isEmpty()) {
             return;
         }
-        Scan request = new Scan(UUID.randomUUID(), code);
-        act(id -> scanOnceMoreIfLost(id, request), true);
+        scan.set("");
+        scanned(code);
     }
 
     public void scanned(String code) {
-        scan.set(code);
-        scan();
+        Scan request = new Scan(UUID.randomUUID(), code);
+        act(id -> scanOnceMoreIfLost(id, request), true);
     }
 
     /** The same request id on the second try: the server counts the article once, whichever answer was lost. */
@@ -277,7 +277,6 @@ public class SaleViewModel {
     }
 
     private void finish(String refusal) {
-        scan.set("");
         busy.set(false);
         message.set(refusal);
     }

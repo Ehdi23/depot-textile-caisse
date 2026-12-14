@@ -53,6 +53,12 @@ class PhoneScannerTest {
             if (code.startsWith("0")) {
                 throw new ApiException(404, "Aucun article ne correspond à ce code.");
             }
+            if (code.equals("PANNE")) {
+                throw new IllegalStateException("bug");
+            }
+            if (code.equals("ARGUMENT")) {
+                throw new IllegalArgumentException("bug");
+            }
             if (code.equals("LENT")) {
                 slowLookupStarted.countDown();
                 await(slowLookupMayEnd);
@@ -87,7 +93,7 @@ class PhoneScannerTest {
     @Test
     void theLinkNamesTheAddressAndCarriesAKeyDrawnAtEachStart() {
         try (PhoneScanner other = start(0, Runnable::run)) {
-            assertThat(scanner.link()).matches("https://127\\.0\\.0\\.1:[1-9]\\d*/\\?k=[0-9a-f]{32}");
+            assertThat(scanner.link()).matches("https://127\\.0\\.0\\.1:[1-9]\\d*/#k=[0-9a-f]{32}");
             assertThat(keyOf(other)).isNotEqualTo(keyOf(scanner));
         }
     }
@@ -110,7 +116,11 @@ class PhoneScannerTest {
         HttpResponse<String> page = phone.send(HttpRequest.newBuilder(URI.create(scanner.link())).build(),
                 BodyHandlers.ofString());
 
-        for (HttpResponse<String> answer : List.of(page, ask("6130000000015"), ask("0000"))) {
+        HttpResponse<String> keyless = phone.send(article("6130000000015", "0".repeat(32)), BodyHandlers.ofString());
+        assertThat(keyless.statusCode()).isEqualTo(404);
+        HttpResponse<String> malformed = ask("613 000");
+        assertThat(malformed.statusCode()).isEqualTo(400);
+        for (HttpResponse<String> answer : List.of(page, ask("6130000000015"), ask("0000"), keyless, malformed)) {
             assertThat(answer.headers().firstValue("Cache-Control")).hasValue("no-store");
             assertThat(answer.headers().firstValue("Referrer-Policy")).hasValue("no-referrer");
             assertThat(answer.headers().firstValue("X-Content-Type-Options")).hasValue("nosniff");
@@ -119,11 +129,59 @@ class PhoneScannerTest {
     }
 
     @Test
-    void thePageIsNotShownWithoutTheKeyOfTheLink() throws Exception {
-        assertThat(status(HttpRequest.newBuilder(at("/")).build())).isEqualTo(404);
-        assertThat(status(HttpRequest.newBuilder(at("/?k=" + "0".repeat(32))).build())).isEqualTo(404);
-        assertThat(status(HttpRequest.newBuilder(at("/?k=" + keyOf(scanner) + "0")).build())).isEqualTo(404);
-        assertThat(status(HttpRequest.newBuilder(at("/?k=")).build())).isEqualTo(404);
+    void theKeyStaysInThePartOfTheLinkThatIsNeverSentSoThePageHoldsNoSecret() throws Exception {
+        HttpResponse<String> page = phone.send(HttpRequest.newBuilder(at("/")).build(), BodyHandlers.ofString());
+
+        assertThat(page.statusCode()).isEqualTo(200);
+        assertThat(page.body()).contains("location.hash").doesNotContain(keyOf(scanner));
+    }
+
+    @Test
+    void theKeyGivenInTheAddressInsteadOfTheHeaderOpensNothing() throws Exception {
+        scanner.sendTo(desk);
+        String key = keyOf(scanner);
+        HttpRequest lookup = HttpRequest.newBuilder(at("/article?k=" + key))
+                .POST(BodyPublishers.ofString("6130000000015")).build();
+        HttpRequest taking = HttpRequest.newBuilder(at("/scan?k=" + key))
+                .header(PhoneScanner.REQUEST_HEADER, UUID.randomUUID().toString())
+                .POST(BodyPublishers.ofString("6130000000015")).build();
+
+        assertThat(status(lookup)).isEqualTo(404);
+        assertThat(status(taking)).isEqualTo(404);
+        assertThat(scanned).isEmpty();
+    }
+
+    @Test
+    void onlyTheWholeKeyInItsExactLettersOpens() throws Exception {
+        scanner.sendTo(desk);
+        String key = keyOf(scanner);
+
+        for (String wrong : List.of(key.substring(0, 8), key.substring(0, 31), key + "0", key.toUpperCase(), "")) {
+            assertThat(status(scan("6130000000015", wrong))).as(wrong).isEqualTo(404);
+            assertThat(status(article("6130000000015", wrong))).as(wrong).isEqualTo(404);
+        }
+        assertThat(scanned).isEmpty();
+    }
+
+    @Test
+    void aFailureNobodyForesawIsNeverReportedAsARefusedCodeAndTheNextRequestIsAnswered() throws Exception {
+        scanner.sendTo(desk);
+
+        for (String code : List.of("PANNE", "ARGUMENT")) {
+            assertThatThrownBy(() -> ask(code)).as(code).isInstanceOf(IOException.class);
+        }
+        assertThat(ask("6130000000015").statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void aSendingRefusedBecauseNoSaleWasOpenCountsOnceTheSaleIs() throws Exception {
+        String sending = UUID.randomUUID().toString();
+        assertThat(status(scan(scanner, "6130000000015", sending))).isEqualTo(409);
+
+        scanner.sendTo(desk);
+        assertThat(status(scan(scanner, "6130000000015", sending))).isEqualTo(200);
+
+        assertThat(scanned).containsExactly("6130000000015");
     }
 
     @Test
@@ -136,8 +194,9 @@ class PhoneScannerTest {
         scanner.sendTo(desk);
 
         assertThat(keyOf(scanner)).matches("[0-9a-f]{32}").isNotEqualTo(keyBefore);
-        assertThat(status(HttpRequest.newBuilder(URI.create(linkBefore)).build())).isEqualTo(404);
+        assertThat(scanner.link()).isNotEqualTo(linkBefore);
         assertThat(status(scan("6130000000015", keyBefore))).isEqualTo(404);
+        assertThat(status(article("6130000000015", keyBefore))).isEqualTo(404);
         assertThat(send("6130000000015")).isEqualTo(200);
         assertThat(scanned).containsExactly("6130000000015");
     }
@@ -257,6 +316,8 @@ class PhoneScannerTest {
         assertThat(status(unnumbered)).isEqualTo(400);
         assertThat(status(scan(scanner, "6130000000015", "x".repeat(36)))).isEqualTo(400);
         assertThat(status(scan(scanner, "6130000000015", UUID.randomUUID() + "0"))).isEqualTo(400);
+        assertThat(status(scan(scanner, "6130000000015", UUID.randomUUID().toString().toUpperCase()))).isEqualTo(400);
+        assertThat(status(scan(scanner, "6130000000015", "-".repeat(36)))).isEqualTo(400);
 
         assertThat(scanned).isEmpty();
     }
@@ -278,8 +339,9 @@ class PhoneScannerTest {
 
         assertThat(send("")).isEqualTo(400);
         assertThat(send("   ")).isEqualTo(400);
-        assertThat(send("613<script>")).isEqualTo(400);
-        assertThat(send("613 000")).isEqualTo(400);
+        for (String strange : List.of("613<script>", "613 000", "../x", "a/b", "a.b", "a_b", "a%20b", "é")) {
+            assertThat(send(strange)).as(strange).isEqualTo(400);
+        }
 
         assertThat(scanned).isEmpty();
     }
@@ -303,8 +365,8 @@ class PhoneScannerTest {
         scanner.sendTo(desk);
         String key = keyOf(scanner);
         HttpRequest reading = HttpRequest.newBuilder(at("/scan")).header(PhoneScanner.KEY_HEADER, key).build();
-        HttpRequest elsewhere = HttpRequest.newBuilder(at("/autre?k=" + key)).build();
-        HttpRequest posting = HttpRequest.newBuilder(at("/?k=" + key)).header(PhoneScanner.KEY_HEADER, key)
+        HttpRequest elsewhere = HttpRequest.newBuilder(at("/autre")).header(PhoneScanner.KEY_HEADER, key).build();
+        HttpRequest posting = HttpRequest.newBuilder(at("/")).header(PhoneScanner.KEY_HEADER, key)
                 .POST(BodyPublishers.ofString("6130000000015")).build();
 
         assertThat(status(reading)).isEqualTo(404);
@@ -400,13 +462,17 @@ class PhoneScannerTest {
     }
 
     private static HttpRequest scan(PhoneScanner to, String code, String sending) {
-        URI address = URI.create(to.link().replaceFirst("/\\?k=.*", "/scan"));
+        URI address = URI.create(to.link().replaceFirst("/#k=.*", "/scan"));
         return HttpRequest.newBuilder(address).header(PhoneScanner.KEY_HEADER, keyOf(to))
                 .header(PhoneScanner.REQUEST_HEADER, sending).POST(BodyPublishers.ofString(code)).build();
     }
 
     private HttpRequest article(String code) {
-        return HttpRequest.newBuilder(at("/article")).header(PhoneScanner.KEY_HEADER, keyOf(scanner))
+        return article(code, keyOf(scanner));
+    }
+
+    private HttpRequest article(String code, String key) {
+        return HttpRequest.newBuilder(at("/article")).header(PhoneScanner.KEY_HEADER, key)
                 .POST(BodyPublishers.ofString(code)).build();
     }
 
@@ -419,6 +485,6 @@ class PhoneScannerTest {
     }
 
     private URI at(String path) {
-        return URI.create(scanner.link().replaceFirst("/\\?k=.*", path));
+        return URI.create(scanner.link().replaceFirst("/#k=.*", path));
     }
 }

@@ -46,6 +46,7 @@ class SaleDeskTest {
             return new Sale(saleId, "V-1", "OPEN", List.of(), BigDecimal.ZERO, null);
         }
     };
+    private final List<Runnable> onItsWay = new ArrayList<>();
     private final SaleDesk desk = new SaleDesk(shop, SESSION,
             new SaleViewModel(shop, SESSION, REGISTER, Runnable::run, Runnable::run));
 
@@ -68,11 +69,55 @@ class SaleDeskTest {
     }
 
     @Test
+    void anArticleTheServerSendsWithoutItsNameOrItsPriceIsASentenceNotABrokenLine() {
+        known = new Article("Sac", null, null, null);
+        assertThatThrownBy(() -> desk.describe("A")).isInstanceOf(ApiException.class)
+                .hasMessage("Le serveur a répondu de façon inattendue. Réessayez.");
+
+        known = new Article(null, "M", "Noir", new BigDecimal("900"));
+        assertThatThrownBy(() -> desk.describe("A")).isInstanceOf(ApiException.class)
+                .hasMessage("Le serveur a répondu de façon inattendue. Réessayez.");
+    }
+
+    @Test
     void anUnknownCodeIsRefusedWithTheSentenceOfTheServer() {
         known = null;
 
         assertThatThrownBy(() -> desk.describe("0000")).isInstanceOf(ApiException.class)
                 .hasMessage("Aucun article ne correspond à ce code.");
+    }
+
+    @Test
+    void codesValidatedWhileAnotherIsOnItsWayWaitTheirTurnInsteadOfBeingLost() {
+        SaleViewModel slow = new SaleViewModel(shop, SESSION, REGISTER, onItsWay::add, Runnable::run);
+        SaleDesk queued = new SaleDesk(shop, SESSION, slow);
+
+        queued.scan("A");
+        queued.scan("B");
+        queued.scan("C");
+        assertThat(calls).isEmpty();
+
+        while (!onItsWay.isEmpty()) {
+            onItsWay.remove(0).run();
+        }
+
+        assertThat(calls).containsExactly("scan A", "scan B", "scan C");
+        assertThat(slow.busyProperty().get()).isFalse();
+    }
+
+    @Test
+    void aCodeValidatedWhileATypedOneIsOnItsWayWaitsToo() {
+        SaleViewModel slow = new SaleViewModel(shop, SESSION, REGISTER, onItsWay::add, Runnable::run);
+        SaleDesk queued = new SaleDesk(shop, SESSION, slow);
+        slow.scanProperty().set("TAPE");
+        slow.scan();
+
+        queued.scan("A");
+        assertThat(calls).isEmpty();
+        onItsWay.remove(0).run();
+        onItsWay.remove(0).run();
+
+        assertThat(calls).containsExactly("scan TAPE", "scan A");
     }
 
     @Test

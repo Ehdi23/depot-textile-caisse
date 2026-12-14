@@ -10,6 +10,8 @@ import java.nio.file.attribute.PosixFilePermission;
 import java.security.KeyStore;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -92,9 +94,39 @@ class ScannerCertificateTest {
     }
 
     @Test
-    void aCertificateThatCannotBeMadeStopsTheStartWithWhatTheToolSaid() {
+    void aCertificateThatCannotBeMadeStopsTheStartWithWhatTheToolSaidAndNeverItsSecret() throws Exception {
         assertThatThrownBy(() -> new ScannerCertificate(home).storeFor("pas une adresse"))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("keytool");
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("keytool")
+                .hasMessageContaining("Invalid IPAddress")
+                .hasMessageNotContaining(Files.readString(home.resolve("scanner-pas une adresse.pass")));
+    }
+
+    @Test
+    void theCertificateLastsForYearsSoThatThePhoneIsNotWarnedAgain() throws Exception {
+        X509Certificate certificate = certificateOf(new ScannerCertificate(home).storeFor("127.0.0.1"));
+
+        assertThat(certificate.getNotAfter().toInstant()).isAfter(Instant.now().plus(Duration.ofDays(3000)));
+    }
+
+    @Test
+    void aCertificateWhoseSecretWasLostIsMadeAgainInsteadOfStoppingEveryStart() throws Exception {
+        X509Certificate first = certificateOf(new ScannerCertificate(home).storeFor("127.0.0.1"));
+        Files.delete(home.resolve("scanner-127.0.0.1.pass"));
+
+        X509Certificate second = certificateOf(new ScannerCertificate(home).storeFor("127.0.0.1"));
+
+        assertThat(second).isNotEqualTo(first);
+        assertThat(new ScannerCertificate(home).contextFor("127.0.0.1").getProtocol()).isEqualTo("TLS");
+    }
+
+    @Test
+    void theKeyAndItsSecretAreReadableByTheirOwnerOnly() throws Exception {
+        Assumptions.assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+        new ScannerCertificate(home).storeFor("127.0.0.1");
+
+        Set<PosixFilePermission> ownerOnly = Set.of(PosixFilePermission.OWNER_READ, PosixFilePermission.OWNER_WRITE);
+        assertThat(Files.getPosixFilePermissions(home.resolve("scanner-127.0.0.1.p12"))).isEqualTo(ownerOnly);
+        assertThat(Files.getPosixFilePermissions(home.resolve("scanner-127.0.0.1.pass"))).isEqualTo(ownerOnly);
     }
 
     private static X509Certificate certificateOf(KeyStore store) throws Exception {

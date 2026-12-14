@@ -37,6 +37,7 @@ public final class PhoneScanner implements AutoCloseable {
     private static final Pattern CODE = Pattern.compile("[0-9A-Za-z-]{1," + LONGEST_CODE + "}");
     private static final Pattern REQUEST_ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
     private static final Pattern TEXT = Pattern.compile("\\{\\{([a-z.-]+)}}");
+    private static final String PAGE = "GET /";
     private static final String HTML = "text/html; charset=utf-8";
     private static final String PLAIN = "text/plain; charset=utf-8";
     private static final int NO_BODY = -1;
@@ -60,7 +61,7 @@ public final class PhoneScanner implements AutoCloseable {
 
     public String link() {
         InetSocketAddress at = server.getAddress();
-        return "https://" + at.getAddress().getHostAddress() + ":" + at.getPort() + "/?k=" + key;
+        return "https://" + at.getAddress().getHostAddress() + ":" + at.getPort() + "/#k=" + key;
     }
 
     public void sendTo(ScanDesk saleOnScreen) {
@@ -110,7 +111,7 @@ public final class PhoneScanner implements AutoCloseable {
             headers.set("X-Content-Type-Options", "nosniff");
             headers.set("X-Frame-Options", "DENY");
             switch (routeOf(exchange)) {
-                case "GET /" -> sendPage(exchange);
+                case PAGE -> sendPage(exchange);
                 case "POST /article" -> reply(exchange, code -> deskOnScreen().describe(code));
                 case "POST /scan" -> reply(exchange, code -> take(code, exchange));
                 default -> exchange.sendResponseHeaders(HttpURLConnection.HTTP_NOT_FOUND, NO_BODY);
@@ -119,22 +120,21 @@ public final class PhoneScanner implements AutoCloseable {
     }
 
     private String routeOf(HttpExchange exchange) {
-        boolean keyInTheLink = isTheKey(exchange.getRequestURI().getQuery(), "k=" + key);
-        boolean keyInTheHeader = isTheKey(exchange.getRequestHeaders().getFirst(KEY_HEADER), key);
         String route = exchange.getRequestMethod() + " " + exchange.getRequestURI().getPath();
-        return keyInTheLink || keyInTheHeader ? route : "";
+        String given = exchange.getRequestHeaders().getFirst(KEY_HEADER);
+        return PAGE.equals(route) || isTheKey(given) ? route : "";
     }
 
     /** Compared in constant time: the time an answer takes must say nothing about the key. */
-    private static boolean isTheKey(String given, String expected) {
+    private boolean isTheKey(String given) {
         return given != null && MessageDigest.isEqual(given.getBytes(StandardCharsets.UTF_8),
-                expected.getBytes(StandardCharsets.UTF_8));
+                key.getBytes(StandardCharsets.UTF_8));
     }
 
     private void reply(HttpExchange exchange, UnaryOperator<String> action) throws IOException {
         try {
             sendText(exchange, HttpURLConnection.HTTP_OK, action.apply(codeIn(exchange)));
-        } catch (IllegalArgumentException malformed) {
+        } catch (Malformed malformed) {
             exchange.sendResponseHeaders(HttpURLConnection.HTTP_BAD_REQUEST, NO_BODY);
         } catch (ApiException refusal) {
             sendText(exchange, HttpURLConnection.HTTP_CONFLICT, refusal.getMessage());
@@ -148,7 +148,7 @@ public final class PhoneScanner implements AutoCloseable {
     private String take(String code, HttpExchange exchange) {
         String sending = String.valueOf(exchange.getRequestHeaders().getFirst(REQUEST_HEADER));
         if (!REQUEST_ID.matcher(sending).matches()) {
-            throw new IllegalArgumentException(REQUEST_HEADER);
+            throw new Malformed();
         }
         ScanDesk receiver = deskOnScreen();
         if (taken.isNew(sending)) {
@@ -157,17 +157,13 @@ public final class PhoneScanner implements AutoCloseable {
         return Texts.get("scanner.sent");
     }
 
-    private static String codeIn(HttpExchange exchange) {
-        try {
-            byte[] sent = exchange.getRequestBody().readNBytes(LONGEST_CODE + 1);
-            String code = new String(sent, StandardCharsets.UTF_8).trim();
-            if (!CODE.matcher(code).matches()) {
-                throw new IllegalArgumentException("code");
-            }
-            return code;
-        } catch (IOException failure) {
-            throw new UncheckedIOException(failure);
+    private static String codeIn(HttpExchange exchange) throws IOException {
+        byte[] sent = exchange.getRequestBody().readNBytes(LONGEST_CODE + 1);
+        String code = new String(sent, StandardCharsets.UTF_8).trim();
+        if (!CODE.matcher(code).matches()) {
+            throw new Malformed();
         }
+        return code;
     }
 
     private static void sendPage(HttpExchange exchange) throws IOException {
@@ -191,5 +187,9 @@ public final class PhoneScanner implements AutoCloseable {
             String html = new String(template.readAllBytes(), StandardCharsets.UTF_8);
             return TEXT.matcher(html).replaceAll(text -> Matcher.quoteReplacement(Texts.get(text.group(1))));
         }
+    }
+
+    private static final class Malformed extends RuntimeException {
+        private static final long serialVersionUID = 1L;
     }
 }

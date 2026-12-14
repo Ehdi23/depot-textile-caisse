@@ -25,7 +25,7 @@ class PhoneScannerPortTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"oui", "0", "-1", "1023", "65536"})
+    @ValueSource(strings = {"oui", "0", "-1", "1023", "65536", "99999999999"})
     void aPortThatCannotBeOneStopsTheStartInsteadOfLeavingTheScannerSilentlyOff(String configured) {
         assertThatThrownBy(() -> PhoneScannerPort.from(configured)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("depot.phone-scanner");
