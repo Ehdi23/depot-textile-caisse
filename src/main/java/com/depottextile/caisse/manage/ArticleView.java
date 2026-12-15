@@ -8,6 +8,7 @@ import com.depottextile.caisse.manage.ArticleRow.StockLevel;
 import com.depottextile.caisse.money.Margin;
 import com.depottextile.caisse.money.Money;
 import com.depottextile.caisse.ui.FormView;
+import com.depottextile.caisse.ui.OverlayView;
 import com.depottextile.caisse.ui.ShellView;
 import java.util.function.Function;
 import javafx.beans.binding.Bindings;
@@ -36,18 +37,20 @@ public class ArticleView extends VBox {
     private static final double MOVES_HEIGHT = 150;
 
     private final ArticleViewModel model;
+    private final ArticleEditViewModel edit;
+    private final OverlayView overlay;
     private final Button back = new Button(Texts.get("manage.article.back"));
     private final GridPane facts = new GridPane();
     private final Label name = FormView.title("manage.article.loading");
     private final Label state = new Label();
 
-    public ArticleView(ArticleViewModel model, ShellView shell) {
+    public ArticleView(ArticleViewModel model, ArticleEditViewModel edit, ShellView shell) {
         super(SPACING);
         this.model = model;
+        this.edit = edit;
+        this.overlay = shell.overlay();
         back.getStyleClass().add("link");
         back.setFocusTraversable(false);
-        HBox heading = new HBox(SPACING, name, state);
-        heading.setAlignment(Pos.CENTER_LEFT);
         facts.getStyleClass().addAll("card", "facts");
         for (int column = 0; column < FACTS_PER_ROW; column++) {
             ColumnConstraints quarter = new ColumnConstraints();
@@ -56,12 +59,46 @@ public class ArticleView extends VBox {
         }
         Node variants = variants();
         VBox.setVgrow(variants, Priority.ALWAYS);
-        getChildren().addAll(back, heading, facts, section("manage.article.variants"), variants, movesTitle(),
-                moves());
+        getChildren().addAll(back, heading(), facts, variantsHeading(), variants, movesTitle(), moves());
+        edit.whenDone(this::changed);
+        shell.toasts().refusalsOf(edit.messageProperty());
+        shell.toasts().noticesOf(edit.noticeProperty());
         model.productProperty().addListener((property, before, now) -> show(now));
         model.totalProperty().addListener((property, before, now) -> show(model.productProperty().get()));
         show(model.productProperty().get());
         shell.toasts().refusalsOf(model.messageProperty());
+    }
+
+    private HBox heading() {
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox heading = new HBox(SPACING, name, state, gap,
+                action("manage.edit", product -> ArticleDialogsView.edit(edit, product, overlay::close)));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        return heading;
+    }
+
+    private HBox variantsHeading() {
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox heading = new HBox(SPACING, section("manage.article.variants"), gap,
+                action("manage.variant.add", product -> ArticleDialogsView.addVariant(edit, product, overlay::close)));
+        heading.setAlignment(Pos.CENTER_LEFT);
+        return heading;
+    }
+
+    private Button action(String key, Function<Product, Node> dialog) {
+        Button action = new Button(Texts.get(key));
+        action.getStyleClass().add("small");
+        action.setFocusTraversable(false);
+        action.disableProperty().bind(model.productProperty().isNull());
+        action.setOnAction(event -> overlay.open(dialog.apply(model.productProperty().get())));
+        return action;
+    }
+
+    private void changed() {
+        overlay.close();
+        model.open(model.productProperty().get().id());
     }
 
     public void onBack(Runnable action) {
@@ -131,6 +168,8 @@ public class ArticleView extends VBox {
         table.getColumns().add(stock);
         table.getColumns().add(fixed(drawn("manage.variant.state", row -> row.variant().active()
                 ? pill("manage.variant.active", "pill-ok") : pill("manage.variant.stopped", "pill-off")), NARROW));
+        table.getColumns().add(fixed(drawn("manage.nothing", this::actionsOn), NARROW));
+        table.getColumns().get(table.getColumns().size() - 1).setText("");
         model.selectedProperty().addListener((property, before, now) -> table.getSelectionModel().select(now));
         table.getSelectionModel().selectedItemProperty().addListener((property, before, now) -> {
             if (now != null) {
@@ -138,6 +177,14 @@ public class ArticleView extends VBox {
             }
         });
         return table;
+    }
+
+    private Node actionsOn(VariantRow row) {
+        Button stock = new Button(Texts.get("manage.stock.correct"));
+        stock.getStyleClass().add("small");
+        stock.setFocusTraversable(false);
+        stock.setOnAction(event -> overlay.open(ArticleDialogsView.correct(edit, row, overlay::close)));
+        return stock;
     }
 
     private static Node barcode(VariantRow row) {

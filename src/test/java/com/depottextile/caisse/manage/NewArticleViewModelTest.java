@@ -41,6 +41,7 @@ class NewArticleViewModelTest {
         assertThat(model.categoryProperty().get()).isEqualTo(NewArticleViewModel.NONE);
         assertThat(model.brandProperty().get()).isEqualTo(NewArticleViewModel.NONE);
         assertThat(model.alertThresholdProperty().get()).isEqualTo("3");
+        assertThat(model.form().nameProperty()).isSameAs(model.nameProperty());
     }
 
     @Test

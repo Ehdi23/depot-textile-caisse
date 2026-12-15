@@ -1,33 +1,27 @@
 package com.depottextile.caisse.manage;
 
-import com.depottextile.caisse.api.Named;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.ui.FormView;
 import com.depottextile.caisse.ui.ShellView;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import javafx.beans.property.Property;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.StringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
-import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 public class NewArticleView extends VBox {
 
@@ -36,16 +30,16 @@ public class NewArticleView extends VBox {
     private static final double NAME_WIDTH = 120;
     private static final double STOCK_WIDTH = 90;
     private static final double BUTTON_WIDTH = 76;
-    private static final int DESCRIPTION_ROWS = 2;
-    private static final PseudoClass LOSS = PseudoClass.getPseudoClass("loss");
 
     private final NewArticleViewModel model;
     private final Button cancel = new Button(Texts.get("dialog.cancel"));
-    private final TextField name = new TextField();
+    private final ArticleFormView fields;
 
     public NewArticleView(NewArticleViewModel model, ShellView shell) {
         super(SPACING);
         this.model = model;
+        this.fields = new ArticleFormView(model.form(),
+                ArticleFormView.typed("manage.article.reference", model.referenceProperty()));
         Button create = new Button(Texts.get("manage.new.create"));
         create.getStyleClass().add("primary");
         create.disableProperty().bind(model.busyProperty());
@@ -69,62 +63,14 @@ public class NewArticleView extends VBox {
     }
 
     public void focusName() {
-        name.requestFocus();
+        fields.focusName();
     }
 
     private Node sheet() {
-        name.textProperty().bindBidirectional(model.nameProperty());
-        Label margin = new Label();
-        margin.getStyleClass().add("margin");
-        margin.textProperty().bind(model.marginProperty());
-        model.lossProperty().addListener((property, before, now) -> margin.pseudoClassStateChanged(LOSS, now));
-        TextArea description = new TextArea();
-        description.setPrefRowCount(DESCRIPTION_ROWS);
-        description.setWrapText(true);
-        description.textProperty().bindBidirectional(model.descriptionProperty());
-        VBox sheet = new VBox(SPACING, FormView.labelled("manage.new.name", name),
-                pair(typed("manage.article.reference", model.referenceProperty()),
-                        typed("manage.article.threshold", model.alertThresholdProperty())),
-                pair(chosen("manage.article.category", model.getCategories(), model.categoryProperty()),
-                        chosen("manage.article.brand", model.getBrands(), model.brandProperty())),
-                pair(typed("manage.article.purchase", model.purchasePriceProperty()),
-                        typed("manage.article.sale", model.salePriceProperty())),
-                FormView.labelled("manage.article.margin", margin),
-                FormView.labelled("manage.new.description", description));
-        sheet.getStyleClass().addAll("card", "form");
-        sheet.setMinWidth(FORM_WIDTH);
-        sheet.setMaxWidth(FORM_WIDTH);
-        return sheet;
-    }
-
-    private static HBox pair(Node left, Node right) {
-        HBox.setHgrow(left, Priority.ALWAYS);
-        HBox.setHgrow(right, Priority.ALWAYS);
-        return new HBox(SPACING, left, right);
-    }
-
-    private static VBox typed(String key, StringProperty value) {
-        TextField field = new TextField();
-        field.textProperty().bindBidirectional(value);
-        return FormView.labelled(key, field);
-    }
-
-    private static VBox chosen(String key, ObservableList<Named> names, Property<Named> value) {
-        ComboBox<Named> choice = new ComboBox<>(names);
-        choice.setMaxWidth(Double.MAX_VALUE);
-        choice.valueProperty().bindBidirectional(value);
-        choice.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(Named named) {
-                return named == null ? "" : named.name();
-            }
-
-            @Override
-            public Named fromString(String text) {
-                return null;
-            }
-        });
-        return FormView.labelled(key, choice);
+        fields.getStyleClass().addAll("card", "form");
+        fields.setMinWidth(FORM_WIDTH);
+        fields.setMaxWidth(FORM_WIDTH);
+        return fields;
     }
 
     private Node values() {
@@ -133,7 +79,7 @@ public class NewArticleView extends VBox {
                 tags(drafts.getSizes(), drafts::addSize, drafts::removeSize));
         Node colours = FormView.labelled("manage.new.colours",
                 tags(drafts.getColours(), drafts::addColour, drafts::removeColour));
-        HBox both = pair(sizes, colours);
+        HBox both = ArticleFormView.pair(sizes, colours);
         both.getStyleClass().addAll("card", "form");
         return both;
     }

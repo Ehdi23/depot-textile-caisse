@@ -216,6 +216,33 @@ class HttpCatalogApiTest {
                 + "\"reason\":\"Stock de départ\"}");
     }
 
+    @Test
+    void anArticleIsReplacedOnItsOwnAddressWithEveryFieldEvenTheEmptyOnes() {
+        answer = "{\"id\": \"" + ROBE + "\", \"name\": \"Robe\", \"purchasePrice\": 1, \"salePrice\": 2,"
+                + " \"alertThreshold\": 0, \"active\": false, \"variants\": []}";
+
+        Product saved = api().updateProduct(SESSION, ROBE, new ProductEdit("Robe", null, HAUTS, null,
+                new BigDecimal("1800.00"), new BigDecimal("3900.00"), 2, false));
+
+        assertThat(saved.id()).isEqualTo(ROBE);
+        assertThat(received).containsExactly("PUT /api/products/" + ROBE + " Bearer jeton-secret {\"name\":\"Robe\","
+                + "\"description\":null,\"categoryId\":\"" + HAUTS + "\",\"brandId\":null,"
+                + "\"purchasePrice\":1800.00,\"salePrice\":3900.00,\"alertThreshold\":2,\"active\":false}");
+    }
+
+    @Test
+    void aVariantIsAddedUnderItsArticle() {
+        status = 201;
+        answer = "{\"id\": \"" + JEAN + "\", \"sku\": \"RB-L\", \"size\": \"L\", \"colour\": null,"
+                + " \"barcode\": \"614\", \"active\": true}";
+
+        Variant added = api().addVariant(SESSION, ROBE, new NewVariant("L", null, "614"));
+
+        assertThat(added).isEqualTo(new Variant(JEAN, "RB-L", "L", null, "614", true));
+        assertThat(received).containsExactly("POST /api/products/" + ROBE
+                + "/variants Bearer jeton-secret {\"size\":\"L\",\"barcode\":\"614\"}");
+    }
+
     private HttpCatalogApi api() {
         return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

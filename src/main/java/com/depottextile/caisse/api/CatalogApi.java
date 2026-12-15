@@ -28,4 +28,8 @@ public interface CatalogApi {
     Product createProduct(Session session, NewProduct product);
 
     void correctStock(Session session, StockCorrection correction);
+
+    Product updateProduct(Session session, UUID id, ProductEdit edit);
+
+    Variant addVariant(Session session, UUID productId, NewVariant variant);
 }

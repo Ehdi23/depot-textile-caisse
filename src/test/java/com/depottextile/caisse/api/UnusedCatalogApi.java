@@ -60,4 +60,14 @@ public class UnusedCatalogApi implements CatalogApi {
     public void correctStock(Session session, StockCorrection correction) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Product updateProduct(Session session, UUID id, ProductEdit edit) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Variant addVariant(Session session, UUID productId, NewVariant variant) {
+        throw new UnsupportedOperationException();
+    }
 }
