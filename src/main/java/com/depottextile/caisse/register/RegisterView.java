@@ -42,6 +42,7 @@ public class RegisterView extends BorderPane {
     private final Button management = new Button(Texts.get("manage.open"));
     private Node desk = new Label();
     private boolean managing;
+    private String openKey = "manage.open";
 
     public RegisterView(RegisterViewModel model, Session session, ShellView shell) {
         this.model = model;
@@ -58,12 +59,14 @@ public class RegisterView extends BorderPane {
         AnimatedView.show(body, bodyFor(model.stateProperty().get()));
     }
 
-    public void offerManagement(Supplier<Node> screen, OverlayView overlay) {
+    public void offerManagement(String entry, Supplier<Node> screen, OverlayView overlay) {
+        openKey = entry;
+        management.setText(Texts.get(entry));
         management.visibleProperty().bind(model.stateProperty().isEqualTo(State.OPEN));
         management.managedProperty().bind(management.visibleProperty());
         management.setOnAction(event -> {
             managing = !managing;
-            management.setText(Texts.get(managing ? "manage.back" : "manage.open"));
+            management.setText(Texts.get(managing ? "manage.back" : openKey));
             AnimatedView.show(body, managing ? screen.get() : desk);
         });
         bar.offer(management);
@@ -83,7 +86,7 @@ public class RegisterView extends BorderPane {
 
     private void leaveManagement() {
         managing = false;
-        management.setText(Texts.get("manage.open"));
+        management.setText(Texts.get(openKey));
     }
 
     public void whenOpen(Function<CashSession, Node> screen) {

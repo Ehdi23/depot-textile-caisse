@@ -22,6 +22,10 @@ public class ReceptionView extends StackPane {
     private final StackPane step = new StackPane();
     private final ToggleGroup steps = new ToggleGroup();
     private final ReceptionScanView cartons;
+    private final ToggleButton toInvoice;
+    private final ToggleButton toScan;
+    private final ToggleButton toSort;
+    private ToggleButton first;
     private UUID current;
 
     public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, ReceptionScanViewModel scan,
@@ -31,33 +35,43 @@ public class ReceptionView extends StackPane {
     public ReceptionView(Models models, ShellView shell) {
         this.cartons = new ReceptionScanView(models.scan(), shell);
         InvoiceView invoice = new InvoiceView(models.invoice(), shell);
+        toInvoice = chip("reception.step.invoice", () -> show(invoice, models.invoice()::open));
+        toScan = chip("reception.step.scan", () -> show(cartons, models.scan()::open));
         ReceptionSortView sorting = new ReceptionSortView(models.sort(), models.line(), shell);
+        toSort = chip("reception.step.sort", () -> show(sorting, models.sort()::open));
+        first = toInvoice;
         Button back = new Button(Texts.get("reception.back"));
         back.getStyleClass().add("link");
         back.setFocusTraversable(false);
-        ToggleButton toInvoice = chip("reception.step.invoice", () -> show(invoice, models.invoice()::open));
-        ToggleButton toScan = chip("reception.step.scan", () -> show(cartons, models.scan()::open));
-        ToggleButton toSort = chip("reception.step.sort", () -> show(sorting, models.sort()::open));
-        HBox bar = new HBox(SPACING, back, toInvoice, toScan, toSort);
         VBox.setVgrow(step, Priority.ALWAYS);
-        VBox opened = new VBox(SPACING + SPACING / 2, bar, step);
+        VBox opened = new VBox(SPACING + SPACING / 2, new HBox(SPACING, back, toInvoice, toScan, toSort), step);
         ReceptionsView list = new ReceptionsView(models.receptions(), shell);
         Runnable backToTheList = () -> {
             models.receptions().load();
             AnimatedView.show(this, list);
         };
         back.setOnAction(event -> backToTheList.run());
-        models.receptions().whenOpened(receptionId -> open(receptionId, opened, List.of(toInvoice, toScan)));
+        models.receptions().whenOpened(receptionId -> open(receptionId, opened));
         models.invoice().whenValidated(reception -> toScan.fire());
         cartons.onSort(toSort::fire);
         models.sort().whenValidated(backToTheList);
         getChildren().add(list);
     }
 
-    private void open(UUID receptionId, Node opened, List<ToggleButton> firstSteps) {
+    public ReceptionView scanOnly() {
+        for (ToggleButton hidden : List.of(toInvoice, toSort)) {
+            hidden.setVisible(false);
+            hidden.setManaged(false);
+        }
+        cartons.withoutSorting();
+        first = toScan;
+        return this;
+    }
+
+    private void open(UUID receptionId, Node opened) {
         current = receptionId;
         AnimatedView.show(this, opened);
-        firstSteps.get(0).fire();
+        first.fire();
     }
 
     private void show(Node screen, Consumer<UUID> load) {

@@ -65,6 +65,11 @@ public class ReceptionScanView extends VBox {
         return new HBox(SPACING, title, gap, sort);
     }
 
+    public void withoutSorting() {
+        sort.setVisible(false);
+        sort.setManaged(false);
+    }
+
     public void onSort(Runnable action) {
         sort.setOnAction(event -> action.run());
     }

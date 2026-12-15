@@ -127,9 +127,12 @@ public class App extends Application {
         RegisterView view = new RegisterView(model, session, shell);
         view.whenOpen(cashSession -> openRegister(model, session));
         view.onLogOut(this::showLogin);
+        Supplier<UUID> store = () -> model.cashSessionProperty().get().storeId();
         if (session.user().canManage()) {
-            view.offerManagement(() -> management(session, model.cashSessionProperty().get().storeId()),
-                    shell.overlay());
+            view.offerManagement("manage.open", () -> management(session, store.get()), shell.overlay());
+        } else {
+            view.offerManagement("reception.open", () -> new ManagementView().under("reception.heading")
+                    .with("reception", () -> reception(session, store.get()).scanOnly()), shell.overlay());
         }
         AnimatedView.show(content, view);
         model.load();
@@ -153,7 +156,7 @@ public class App extends Application {
                 .under("reception.heading").with("reception", () -> reception(session, storeId));
     }
 
-    private Node reception(Session session, UUID storeId) {
+    private ReceptionView reception(Session session, UUID storeId) {
         ReceptionsViewModel list = new ReceptionsViewModel(receptions, session, storeId, background,
                 Platform::runLater);
         list.load();
