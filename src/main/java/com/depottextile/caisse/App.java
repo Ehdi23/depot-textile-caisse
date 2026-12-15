@@ -19,6 +19,7 @@ import com.depottextile.caisse.manage.CatalogueView;
 import com.depottextile.caisse.manage.ManagementView;
 import com.depottextile.caisse.manage.NamesView;
 import com.depottextile.caisse.manage.NamesViewModel;
+import com.depottextile.caisse.manage.NewArticleViewModel;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
 import com.depottextile.caisse.sale.SaleDesk;
@@ -39,6 +40,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.beans.property.BooleanProperty;
@@ -124,9 +126,18 @@ public class App extends Application {
                 Platform::runLater);
         ArticleViewModel article = new ArticleViewModel(catalog, session, storeId, background, Platform::runLater);
         articles.load();
-        return new ManagementView().with("manage.articles", () -> new CatalogueView(articles, article, shell))
+        Supplier<NewArticleViewModel> drafts = () -> new NewArticleViewModel(catalog, session, storeId, background,
+                Platform::runLater);
+        return new ManagementView().with("manage.articles", () -> catalogue(articles, article, drafts))
                 .with("manage.categories", () -> names(session, NameKind.CATEGORY, "manage.categories"))
                 .with("manage.brands", () -> names(session, NameKind.BRAND, "manage.brands"));
+    }
+
+    private Node catalogue(ArticlesViewModel articles, ArticleViewModel article,
+            Supplier<NewArticleViewModel> drafts) {
+        CatalogueView view = new CatalogueView(articles, article, shell);
+        view.offerCreation(drafts, shell, article::open);
+        return view;
     }
 
     private Node names(Session session, NameKind kind, String keys) {

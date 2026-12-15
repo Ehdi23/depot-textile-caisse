@@ -10,8 +10,11 @@ import java.util.stream.Stream;
 public record VariantRow(Variant variant, int quantity) {
 
     public String name() {
-        String name = Stream.of(variant.size(), variant.colour()).filter(Objects::nonNull)
-                .collect(Collectors.joining(" · "));
+        return nameOf(variant.size(), variant.colour());
+    }
+
+    public static String nameOf(String size, String colour) {
+        String name = Stream.of(size, colour).filter(Objects::nonNull).collect(Collectors.joining(" · "));
         return name.isEmpty() ? Texts.get("manage.variant.only") : name;
     }
 

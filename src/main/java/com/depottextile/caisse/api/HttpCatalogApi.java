@@ -1,8 +1,10 @@
 package com.depottextile.caisse.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -75,6 +77,41 @@ public class HttpCatalogApi implements CatalogApi {
     public List<StockMove> movements(Session session, UUID variantId, UUID storeId) {
         String path = "/api/stock/movements?size=" + LAST_MOVES + "&variantId=" + variantId + "&storeId=" + storeId;
         return wire.read(wire.get(session, path), Moves.class).content();
+    }
+
+    @Override
+    public Product createProduct(Session session, NewProduct product) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("reference", product.reference());
+        body.put(NAME, product.name());
+        body.put("description", product.description());
+        body.put("categoryId", product.categoryId());
+        body.put("brandId", product.brandId());
+        body.put("purchasePrice", product.purchasePrice());
+        body.put("salePrice", product.salePrice());
+        body.put("alertThreshold", product.alertThreshold());
+        body.values().removeIf(Objects::isNull);
+        body.put("variants", product.variants().stream().map(HttpCatalogApi::bodyOf).collect(Collectors.toList()));
+        return wire.read(wire.post(session, "/api/products", body), Product.class);
+    }
+
+    private static Map<String, Object> bodyOf(NewVariant variant) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("size", variant.size());
+        body.put("colour", variant.colour());
+        body.put("barcode", variant.barcode());
+        body.values().removeIf(Objects::isNull);
+        return body;
+    }
+
+    @Override
+    public void correctStock(Session session, StockCorrection correction) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("variantId", correction.variantId());
+        body.put("storeId", correction.storeId());
+        body.put("countedQuantity", correction.countedQuantity());
+        body.put("reason", correction.reason());
+        wire.post(session, "/api/stock/corrections", body);
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

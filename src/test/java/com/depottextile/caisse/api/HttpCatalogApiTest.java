@@ -181,6 +181,41 @@ class HttpCatalogApiTest {
                 Instant.parse("2026-12-14T09:42:00Z"), null));
     }
 
+    @Test
+    void anArticleIsCreatedWithItsVariantsAndWithoutTheFieldsLeftEmpty() {
+        status = 201;
+        answer = "{\"id\": \"" + ROBE + "\", \"reference\": \"ART-001\", \"name\": \"Chemise\","
+                + " \"purchasePrice\": 1000, \"salePrice\": 2500.50, \"alertThreshold\": 3, \"active\": true,"
+                + " \"variants\": []}";
+        NewProduct full = new NewProduct("CH-001", "Chemise", "Coton", HAUTS, JEAN, new BigDecimal("1000"),
+                new BigDecimal("2500.50"), 3, List.of(new NewVariant("M", "Bleu", "613"),
+                        new NewVariant(null, null, null)));
+
+        Product made = api().createProduct(SESSION, full);
+        api().createProduct(SESSION, new NewProduct(null, "Robe", null, null, null, BigDecimal.ONE,
+                BigDecimal.TEN, 0, List.of()));
+
+        assertThat(made.id()).isEqualTo(ROBE);
+        assertThat(received).containsExactly("POST /api/products Bearer jeton-secret {\"reference\":\"CH-001\","
+                + "\"name\":\"Chemise\",\"description\":\"Coton\",\"categoryId\":\"" + HAUTS + "\","
+                + "\"brandId\":\"" + JEAN + "\",\"purchasePrice\":1000,\"salePrice\":2500.50,"
+                + "\"alertThreshold\":3,\"variants\":[{\"size\":\"M\",\"colour\":\"Bleu\","
+                + "\"barcode\":\"613\"},{}]}",
+                "POST /api/products Bearer jeton-secret {\"name\":\"Robe\",\"purchasePrice\":1,"
+                + "\"salePrice\":10,\"alertThreshold\":0,\"variants\":[]}");
+    }
+
+    @Test
+    void aStockIsSetToWhatWasCountedWithItsReason() {
+        answer = "{}";
+
+        api().correctStock(SESSION, new StockCorrection(JEAN, STORE, 12, "Stock de départ"));
+
+        assertThat(received).containsExactly("POST /api/stock/corrections Bearer jeton-secret {\"variantId\":\""
+                + JEAN + "\",\"storeId\":\"" + STORE + "\",\"countedQuantity\":12,"
+                + "\"reason\":\"Stock de départ\"}");
+    }
+
     private HttpCatalogApi api() {
         return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

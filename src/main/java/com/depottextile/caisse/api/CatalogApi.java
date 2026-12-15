@@ -24,4 +24,8 @@ public interface CatalogApi {
     VariantStock stockOfVariant(Session session, UUID variantId);
 
     List<StockMove> movements(Session session, UUID variantId, UUID storeId);
+
+    Product createProduct(Session session, NewProduct product);
+
+    void correctStock(Session session, StockCorrection correction);
 }
