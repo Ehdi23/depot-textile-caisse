@@ -163,6 +163,17 @@ class HttpReceptionApiTest {
                 .containsExactly("POST /api/receptions/" + RECEPTION + "/validation Bearer jeton-secret {}");
     }
 
+    @Test
+    void theLinesOfTheInvoiceAreReplacedInOneRequest() {
+        Reception now = api().setInvoice(SESSION, RECEPTION, List.of(
+                new InvoiceLine("T-SHIRTS ZARA", BRAND, null, 48, new BigDecimal("850.00"))));
+
+        assertThat(now.id()).isEqualTo(RECEPTION);
+        assertThat(received).containsExactly("PUT /api/receptions/" + RECEPTION
+                + "/invoice Bearer jeton-secret {\"lines\":[{\"label\":\"T-SHIRTS ZARA\",\"brandId\":\"" + BRAND
+                + "\",\"categoryId\":null,\"quantity\":48,\"purchasePrice\":850.00}]}");
+    }
+
     private HttpReceptionApi api() {
         return new HttpReceptionApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

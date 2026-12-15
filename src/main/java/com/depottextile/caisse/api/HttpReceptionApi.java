@@ -75,6 +75,12 @@ public class HttpReceptionApi implements ReceptionApi {
                 Reception.class);
     }
 
+    @Override
+    public Reception setInvoice(Session session, UUID receptionId, List<InvoiceLine> lines) {
+        return wire.read(wire.put(session, RECEPTIONS + "/" + receptionId + "/invoice", Map.of("lines", lines)),
+                Reception.class);
+    }
+
     private static String pathOf(LineRef line) {
         return RECEPTIONS + "/" + line.receptionId() + "/lines/" + line.lineId();
     }

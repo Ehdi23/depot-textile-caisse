@@ -1,41 +1,82 @@
 package com.depottextile.caisse.reception;
 
+import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.ui.AnimatedView;
 import com.depottextile.caisse.ui.ShellView;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Consumer;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 
 public class ReceptionView extends StackPane {
 
-    public record Models(ReceptionsViewModel receptions, ReceptionScanViewModel scan, ReceptionSortViewModel sort,
-            LineSortViewModel line) {
+    private static final double SPACING = 8;
+
+    private final StackPane step = new StackPane();
+    private final ToggleGroup steps = new ToggleGroup();
+    private final ReceptionScanView cartons;
+    private UUID current;
+
+    public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, ReceptionScanViewModel scan,
+            ReceptionSortViewModel sort, LineSortViewModel line) {
     }
 
     public ReceptionView(Models models, ShellView shell) {
-        ReceptionsView list = new ReceptionsView(models.receptions(), shell);
-        ReceptionScanView cartons = new ReceptionScanView(models.scan(), shell);
+        this.cartons = new ReceptionScanView(models.scan(), shell);
+        InvoiceView invoice = new InvoiceView(models.invoice(), shell);
         ReceptionSortView sorting = new ReceptionSortView(models.sort(), models.line(), shell);
-        models.receptions().whenOpened(receptionId -> {
-            models.scan().open(receptionId);
-            models.sort().open(receptionId);
-            AnimatedView.show(this, cartons);
-            cartons.focusScan();
-        });
+        Button back = new Button(Texts.get("reception.back"));
+        back.getStyleClass().add("link");
+        back.setFocusTraversable(false);
+        ToggleButton toInvoice = chip("reception.step.invoice", () -> show(invoice, models.invoice()::open));
+        ToggleButton toScan = chip("reception.step.scan", () -> show(cartons, models.scan()::open));
+        ToggleButton toSort = chip("reception.step.sort", () -> show(sorting, models.sort()::open));
+        HBox bar = new HBox(SPACING, back, toInvoice, toScan, toSort);
+        VBox.setVgrow(step, Priority.ALWAYS);
+        VBox opened = new VBox(SPACING + SPACING / 2, bar, step);
+        ReceptionsView list = new ReceptionsView(models.receptions(), shell);
         Runnable backToTheList = () -> {
             models.receptions().load();
             AnimatedView.show(this, list);
         };
-        cartons.onBack(backToTheList);
-        cartons.onSort(() -> show(models.sort(), sorting));
-        sorting.onBack(() -> {
-            models.scan().open(models.sort().receptionId());
-            AnimatedView.show(this, cartons);
-        });
+        back.setOnAction(event -> backToTheList.run());
+        models.receptions().whenOpened(receptionId -> open(receptionId, opened, List.of(toInvoice, toScan)));
+        models.invoice().whenValidated(reception -> toScan.fire());
+        cartons.onSort(toSort::fire);
         models.sort().whenValidated(backToTheList);
         getChildren().add(list);
     }
 
-    private void show(ReceptionSortViewModel sort, ReceptionSortView sorting) {
-        sort.open(sort.receptionId());
-        AnimatedView.show(this, sorting);
+    private void open(UUID receptionId, Node opened, List<ToggleButton> firstSteps) {
+        current = receptionId;
+        AnimatedView.show(this, opened);
+        firstSteps.get(0).fire();
+    }
+
+    private void show(Node screen, Consumer<UUID> load) {
+        load.accept(current);
+        AnimatedView.show(step, screen);
+        if (screen == cartons) {
+            cartons.focusScan();
+        }
+    }
+
+    private ToggleButton chip(String key, Runnable action) {
+        ToggleButton chip = new ToggleButton(Texts.get(key));
+        chip.getStyleClass().add("filter-chip");
+        chip.setFocusTraversable(false);
+        chip.setToggleGroup(steps);
+        chip.setOnAction(event -> {
+            chip.setSelected(true);
+            action.run();
+        });
+        return chip;
     }
 }
