@@ -13,6 +13,7 @@ public class HttpCatalogApi implements CatalogApi {
     private static final String ONE_PAGE = "?size=" + MOST;
     private static final int LAST_MOVES = 20;
     private static final String NAME = "name";
+    private static final String PRODUCTS = "/api/products";
 
     private final Wire wire;
 
@@ -22,7 +23,7 @@ public class HttpCatalogApi implements CatalogApi {
 
     @Override
     public List<ProductSummary> products(Session session, ProductQuery query) {
-        StringBuilder path = new StringBuilder("/api/products").append(ONE_PAGE);
+        StringBuilder path = new StringBuilder(PRODUCTS).append(ONE_PAGE);
         if (!query.text().isEmpty()) {
             path.append("&q=").append(Wire.asPathSegment(query.text()));
         }
@@ -65,7 +66,7 @@ public class HttpCatalogApi implements CatalogApi {
 
     @Override
     public Product product(Session session, UUID id) {
-        return wire.read(wire.get(session, "/api/products/" + id), Product.class);
+        return wire.read(wire.get(session, PRODUCTS + "/" + id), Product.class);
     }
 
     @Override
@@ -92,7 +93,7 @@ public class HttpCatalogApi implements CatalogApi {
         body.put("alertThreshold", product.alertThreshold());
         body.values().removeIf(Objects::isNull);
         body.put("variants", product.variants().stream().map(HttpCatalogApi::bodyOf).collect(Collectors.toList()));
-        return wire.read(wire.post(session, "/api/products", body), Product.class);
+        return wire.read(wire.post(session, PRODUCTS, body), Product.class);
     }
 
     private static Map<String, Object> bodyOf(NewVariant variant) {
@@ -102,6 +103,25 @@ public class HttpCatalogApi implements CatalogApi {
         body.put("barcode", variant.barcode());
         body.values().removeIf(Objects::isNull);
         return body;
+    }
+
+    @Override
+    public Product updateProduct(Session session, UUID id, ProductEdit edit) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put(NAME, edit.name());
+        body.put("description", edit.description());
+        body.put("categoryId", edit.categoryId());
+        body.put("brandId", edit.brandId());
+        body.put("purchasePrice", edit.purchasePrice());
+        body.put("salePrice", edit.salePrice());
+        body.put("alertThreshold", edit.alertThreshold());
+        body.put("active", edit.active());
+        return wire.read(wire.put(session, PRODUCTS + "/" + id, body), Product.class);
+    }
+
+    @Override
+    public Variant addVariant(Session session, UUID productId, NewVariant variant) {
+        return wire.read(wire.post(session, PRODUCTS + "/" + productId + "/variants", bodyOf(variant)), Variant.class);
     }
 
     @Override

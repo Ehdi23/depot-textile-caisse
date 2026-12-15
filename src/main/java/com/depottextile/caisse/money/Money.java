@@ -28,8 +28,12 @@ public final class Money {
     }
 
     public static String format(BigDecimal amount) {
+        return typed(amount) + " DA";
+    }
+
+    public static String typed(BigDecimal amount) {
         DecimalFormatSymbols symbols = new DecimalFormatSymbols(Locale.FRENCH);
         symbols.setGroupingSeparator(' ');
-        return new DecimalFormat("#,##0.00", symbols).format(amount) + " DA";
+        return new DecimalFormat("#,##0.00", symbols).format(amount);
     }
 }

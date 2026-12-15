@@ -41,4 +41,10 @@ class MoneyTest {
         assertThat(Money.format(new BigDecimal("1234567.5"))).isEqualTo("1 234 567,50 DA");
         assertThat(Money.format(new BigDecimal("0.00"))).isEqualTo("0,00 DA");
     }
+
+    @Test
+    void anAmountIsPutBackInAFieldTheWayItIsTypedWithoutTheCurrency() {
+        assertThat(Money.typed(new BigDecimal("1800.5"))).isEqualTo("1 800,50");
+        assertThat(Money.parse(Money.typed(new BigDecimal("1800.50")))).hasValue(new BigDecimal("1800.50"));
+    }
 }

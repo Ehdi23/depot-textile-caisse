@@ -13,6 +13,8 @@ import com.depottextile.caisse.held.HeldSalesViewModel;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
+import com.depottextile.caisse.manage.ArticleEditViewModel;
+import com.depottextile.caisse.manage.ArticleSheet;
 import com.depottextile.caisse.manage.ArticleViewModel;
 import com.depottextile.caisse.manage.ArticlesViewModel;
 import com.depottextile.caisse.manage.CatalogueView;
@@ -124,7 +126,9 @@ public class App extends Application {
     private Node management(Session session, UUID storeId) {
         ArticlesViewModel articles = new ArticlesViewModel(catalog, session, storeId, background,
                 Platform::runLater);
-        ArticleViewModel article = new ArticleViewModel(catalog, session, storeId, background, Platform::runLater);
+        ArticleSheet article = new ArticleSheet(
+                new ArticleViewModel(catalog, session, storeId, background, Platform::runLater),
+                new ArticleEditViewModel(catalog, session, storeId, background, Platform::runLater));
         articles.load();
         Supplier<NewArticleViewModel> drafts = () -> new NewArticleViewModel(catalog, session, storeId, background,
                 Platform::runLater);
@@ -133,10 +137,9 @@ public class App extends Application {
                 .with("manage.brands", () -> names(session, NameKind.BRAND, "manage.brands"));
     }
 
-    private Node catalogue(ArticlesViewModel articles, ArticleViewModel article,
-            Supplier<NewArticleViewModel> drafts) {
-        CatalogueView view = new CatalogueView(articles, article, shell);
-        view.offerCreation(drafts, shell, article::open);
+    private Node catalogue(ArticlesViewModel articles, ArticleSheet sheet, Supplier<NewArticleViewModel> drafts) {
+        CatalogueView view = new CatalogueView(articles, sheet, shell);
+        view.offerCreation(drafts, shell, sheet.article()::open);
         return view;
     }
 

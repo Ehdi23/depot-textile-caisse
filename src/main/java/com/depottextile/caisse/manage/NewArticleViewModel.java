@@ -11,16 +11,11 @@ import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.StockCorrection;
 import com.depottextile.caisse.api.Variant;
 import com.depottextile.caisse.i18n.Texts;
-import com.depottextile.caisse.money.Margin;
-import com.depottextile.caisse.money.Money;
-import java.math.BigDecimal;
 import java.security.SecureRandom;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Consumer;
@@ -28,30 +23,18 @@ import java.util.stream.Collectors;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.ObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
-import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 public class NewArticleViewModel {
 
-    public static final Named NONE = new Named(null, Texts.get("manage.nothing"));
+    public static final Named NONE = ArticleForm.NONE;
 
     private static final int DIGITS = 10;
 
-    private final ObservableList<Named> categories = FXCollections.observableArrayList(NONE);
-    private final ObservableList<Named> brands = FXCollections.observableArrayList(NONE);
-    private final StringProperty name = new SimpleStringProperty("");
+    private final ArticleForm form = new ArticleForm();
     private final StringProperty reference = new SimpleStringProperty("");
-    private final StringProperty description = new SimpleStringProperty("");
-    private final StringProperty alertThreshold = new SimpleStringProperty("3");
-    private final StringProperty purchasePrice = new SimpleStringProperty("");
-    private final StringProperty salePrice = new SimpleStringProperty("");
-    private final ObjectProperty<Named> category = new SimpleObjectProperty<>(NONE);
-    private final ObjectProperty<Named> brand = new SimpleObjectProperty<>(NONE);
-    private final StringProperty margin = new SimpleStringProperty(NONE.name());
-    private final BooleanProperty loss = new SimpleBooleanProperty(false);
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
     private final StringProperty message = new SimpleStringProperty("");
     private final StringProperty notice = new SimpleStringProperty("");
@@ -70,8 +53,6 @@ public class NewArticleViewModel {
         this.storeId = storeId;
         this.background = background;
         this.screen = screen;
-        purchasePrice.addListener((property, before, now) -> computeMargin());
-        salePrice.addListener((property, before, now) -> computeMargin());
     }
 
     public void whenCreated(Consumer<UUID> action) {
@@ -79,15 +60,15 @@ public class NewArticleViewModel {
     }
 
     public ObservableList<Named> getCategories() {
-        return categories;
+        return form.getCategories();
     }
 
     public ObservableList<Named> getBrands() {
-        return brands;
+        return form.getBrands();
     }
 
     public StringProperty nameProperty() {
-        return name;
+        return form.nameProperty();
     }
 
     public StringProperty referenceProperty() {
@@ -95,35 +76,35 @@ public class NewArticleViewModel {
     }
 
     public StringProperty descriptionProperty() {
-        return description;
+        return form.descriptionProperty();
     }
 
     public StringProperty alertThresholdProperty() {
-        return alertThreshold;
+        return form.alertThresholdProperty();
     }
 
     public StringProperty purchasePriceProperty() {
-        return purchasePrice;
+        return form.purchasePriceProperty();
     }
 
     public StringProperty salePriceProperty() {
-        return salePrice;
+        return form.salePriceProperty();
     }
 
     public ObjectProperty<Named> categoryProperty() {
-        return category;
+        return form.categoryProperty();
     }
 
     public ObjectProperty<Named> brandProperty() {
-        return brand;
+        return form.brandProperty();
     }
 
     public StringProperty marginProperty() {
-        return margin;
+        return form.marginProperty();
     }
 
     public BooleanProperty lossProperty() {
-        return loss;
+        return form.lossProperty();
     }
 
     public BooleanProperty busyProperty() {
@@ -138,6 +119,10 @@ public class NewArticleViewModel {
         return notice;
     }
 
+    public ArticleForm form() {
+        return form;
+    }
+
     public VariantDrafts drafts() {
         return drafts;
     }
@@ -147,16 +132,11 @@ public class NewArticleViewModel {
             try {
                 List<Named> foundCategories = api.names(session, NameKind.CATEGORY);
                 List<Named> foundBrands = api.names(session, NameKind.BRAND);
-                screen.execute(() -> offer(foundCategories, foundBrands));
+                screen.execute(() -> form.offer(foundCategories, foundBrands));
             } catch (ApiException refusal) {
                 screen.execute(() -> refuse(refusal.getMessage()));
             }
         });
-    }
-
-    private void offer(List<Named> foundCategories, List<Named> foundBrands) {
-        categories.addAll(foundCategories);
-        brands.addAll(foundBrands);
     }
 
     public void fillMissingCodes() {
@@ -176,46 +156,17 @@ public class NewArticleViewModel {
         });
     }
 
-    private void computeMargin() {
-        Optional<BigDecimal> bought = Money.parse(purchasePrice.get());
-        Optional<BigDecimal> sold = Money.parse(salePrice.get());
-        Optional<Margin> known = bought.flatMap(cost -> sold.map(price -> Margin.between(cost, price)));
-        margin.set(known.map(Margin::describe).orElse(NONE.name()));
-        loss.set(known.map(Margin::isLoss).orElse(false));
-    }
-
     private Optional<NewProduct> checked() {
-        Optional<BigDecimal> bought = Money.parse(purchasePrice.get());
-        Optional<BigDecimal> sold = Money.parse(salePrice.get());
-        OptionalInt threshold = WholeNumber.parse(alertThreshold.get());
-        Optional<String> flaw = flawOfTheSheet(bought, sold, threshold).or(this::flawOfTheVariants);
+        Optional<String> flaw = form.flaw().or(this::flawOfTheVariants);
         flaw.ifPresent(this::refuse);
         if (flaw.isPresent()) {
             return Optional.empty();
         }
         List<NewVariant> variants = drafts.getRows().stream()
                 .map(row -> new NewVariant(row.size(), row.colour(), row.code())).collect(Collectors.toList());
-        return Optional.of(new NewProduct(orNothing(reference.get()), name.get().trim(),
-                orNothing(description.get()), category.get().id(), brand.get().id(), bought.get(), sold.get(),
-                threshold.getAsInt(), variants));
-    }
-
-    private Optional<String> flawOfTheSheet(Optional<BigDecimal> bought, Optional<BigDecimal> sold,
-            OptionalInt threshold) {
-        List<String> flaws = new ArrayList<>();
-        if (name.get().isBlank()) {
-            flaws.add("manage.new.name-required");
-        }
-        if (bought.isEmpty()) {
-            flaws.add("manage.new.purchase-invalid");
-        }
-        if (sold.isEmpty()) {
-            flaws.add("manage.new.sale-invalid");
-        }
-        if (threshold.isEmpty()) {
-            flaws.add("manage.new.threshold-invalid");
-        }
-        return flaws.stream().findFirst().map(Texts::get);
+        return Optional.of(new NewProduct(orNothing(reference.get()), form.name(), form.description(),
+                form.categoryId(), form.brandId(), form.purchasePrice(), form.salePrice(), form.alertThreshold(),
+                variants));
     }
 
     private Optional<String> flawOfTheVariants() {

@@ -12,9 +12,10 @@ public class CatalogueView extends StackPane {
     private final ArticlesView list;
     private final ArticleView sheet;
 
-    public CatalogueView(ArticlesViewModel articles, ArticleViewModel article, ShellView shell) {
+    public CatalogueView(ArticlesViewModel articles, ArticleSheet opened, ShellView shell) {
+        ArticleViewModel article = opened.article();
         list = new ArticlesView(articles, shell);
-        sheet = new ArticleView(article, shell);
+        sheet = new ArticleView(article, opened.edit(), shell);
         list.onOpen(productId -> {
             article.open(productId);
             AnimatedView.show(this, sheet);
