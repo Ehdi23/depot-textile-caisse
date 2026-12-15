@@ -36,11 +36,12 @@ public class ArticleView extends VBox {
     private static final double NARROW = 90;
     private static final double MEDIUM = 130;
     private static final double LABELS_WIDTH = 620;
-    private static final double ACTIONS = 170;
+    private static final double ACTIONS = 250;
 
     private final ArticleViewModel model;
     private final ArticleEditViewModel edit;
     private final LabelsViewModel labels;
+    private final SplitViewModel split;
     private final ShellView shell;
     private final OverlayView overlay;
     private final Button back = new Button(Texts.get("manage.article.back"));
@@ -53,6 +54,7 @@ public class ArticleView extends VBox {
         this.model = sheet.article();
         this.edit = sheet.edit();
         this.labels = sheet.labels();
+        this.split = sheet.split();
         this.shell = shell;
         this.overlay = shell.overlay();
         back.getStyleClass().add("link");
@@ -72,6 +74,9 @@ public class ArticleView extends VBox {
 
     private void listen() {
         edit.whenDone(this::changed);
+        split.whenDone(this::changed);
+        shell.toasts().refusalsOf(split.messageProperty());
+        shell.toasts().noticesOf(split.noticeProperty());
         shell.toasts().refusalsOf(edit.messageProperty());
         shell.toasts().noticesOf(edit.noticeProperty());
         shell.toasts().refusalsOf(model.messageProperty());
@@ -192,9 +197,16 @@ public class ArticleView extends VBox {
         Product product = model.productProperty().get();
         HBox both = new HBox(SPACING / 2,
                 small("manage.edit", () -> ArticleDialogsView.variant(edit, new Chosen(product, row), overlay::close)),
-                small("manage.stock.correct", () -> ArticleDialogsView.correct(edit, row, overlay::close)));
+                small("manage.stock.correct", () -> ArticleDialogsView.correct(edit, row, overlay::close)),
+                splitting(row));
         both.setAlignment(Pos.CENTER_RIGHT);
         return both;
+    }
+
+    private Button splitting(VariantRow row) {
+        Button button = small("manage.split", () -> SplitView.dialog(split, row, overlay::close));
+        button.setDisable(row.quantity() == 0);
+        return button;
     }
 
     private Button small(String key, Supplier<Node> dialog) {

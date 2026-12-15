@@ -80,4 +80,9 @@ public class UnusedCatalogApi implements CatalogApi {
     public List<ShelfLabel> labels(Session session, UUID productId) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public void splitStock(Session session, StockSplit split) {
+        throw new UnsupportedOperationException();
+    }
 }
