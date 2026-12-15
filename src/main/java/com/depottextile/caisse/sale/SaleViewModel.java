@@ -2,6 +2,7 @@ package com.depottextile.caisse.sale;
 
 import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.DepotApi;
+import com.depottextile.caisse.api.OnceMore;
 import com.depottextile.caisse.api.Payment;
 import com.depottextile.caisse.api.Sale;
 import com.depottextile.caisse.api.SaleLine;
@@ -15,10 +16,16 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
+import javafx.beans.binding.Bindings;
+import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.ReadOnlyObjectProperty;
 import javafx.beans.property.SimpleBooleanProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableStringValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
@@ -34,8 +41,8 @@ public class SaleViewModel {
     private static final String HELD = "HELD";
 
     private final ObservableList<SaleLine> lines = FXCollections.observableArrayList();
-    private final StringProperty total = new SimpleStringProperty(Money.format(BigDecimal.ZERO));
-    private BigDecimal due = BigDecimal.ZERO;
+    private final ObjectProperty<BigDecimal> due = new SimpleObjectProperty<>(BigDecimal.ZERO);
+    private final StringBinding total = Bindings.createStringBinding(() -> Money.format(due.get()), due);
     private final StringProperty scan = new SimpleStringProperty("");
     private final StringProperty cash = new SimpleStringProperty("");
     private final StringProperty card = new SimpleStringProperty("");
@@ -63,8 +70,12 @@ public class SaleViewModel {
         return lines;
     }
 
-    public StringProperty totalProperty() {
+    public ObservableStringValue totalProperty() {
         return total;
+    }
+
+    public ReadOnlyObjectProperty<BigDecimal> dueProperty() {
+        return due;
     }
 
     public StringProperty scanProperty() {
@@ -109,25 +120,14 @@ public class SaleViewModel {
     }
 
     public void payTheExactAmountInCash() {
-        cash.set(due.toPlainString().replace('.', ','));
+        cash.set(due.get().toPlainString().replace('.', ','));
         card.set("");
     }
 
+    /** The same request id on the second try: the server counts the article once, whichever answer was lost. */
     public void scanned(String code) {
         Scan request = new Scan(UUID.randomUUID(), code);
-        act(id -> scanOnceMoreIfLost(id, request), true);
-    }
-
-    /** The same request id on the second try: the server counts the article once, whichever answer was lost. */
-    private Sale scanOnceMoreIfLost(UUID id, Scan request) {
-        try {
-            return api.scan(session, id, request);
-        } catch (ApiException refusal) {
-            if (!refusal.isNoAnswer()) {
-                throw refusal;
-            }
-            return api.scan(session, id, request);
-        }
+        act(id -> OnceMore.ifLost(() -> api.scan(session, id, request)), true);
     }
 
     public void add(SaleLine line) {
@@ -147,14 +147,14 @@ public class SaleViewModel {
     }
 
     public void pay() {
-        Optional<BigDecimal> cashReceived = amountOf(cash.get());
-        Optional<BigDecimal> cardAmount = amountOf(card.get());
+        Optional<BigDecimal> cashReceived = Money.parseOrNothing(cash.get());
+        Optional<BigDecimal> cardAmount = Money.parseOrNothing(card.get());
         if (cashReceived.isEmpty() || cardAmount.isEmpty()) {
-            message.set(Texts.get("money.invalid"));
+            refuse("money.invalid");
             return;
         }
         if (saleId == null) {
-            message.set(Texts.get("sale.empty"));
+            refuse("sale.empty");
             return;
         }
         act(id -> api.pay(session, id, new Payment(cashReceived.get(), cardAmount.get())), false);
@@ -173,7 +173,7 @@ public class SaleViewModel {
 
     public void hold(String label) {
         if (!hasArticles()) {
-            message.set(Texts.get("sale.empty"));
+            refuse("sale.empty");
             return;
         }
         act(id -> api.hold(session, id, label), false);
@@ -181,7 +181,7 @@ public class SaleViewModel {
 
     public void resume(UUID heldSaleId) {
         if (hasArticles()) {
-            message.set(Texts.get("sale.resume.busy"));
+            refuse("sale.resume.busy");
             return;
         }
         if (busy.get()) {
@@ -263,8 +263,7 @@ public class SaleViewModel {
             close(sale);
         } else {
             lines.setAll(sale.lines());
-            total.set(Money.format(sale.total()));
-            due = sale.total();
+            due.set(sale.total());
         }
         finish(refusal);
     }
@@ -278,18 +277,18 @@ public class SaleViewModel {
         }
         saleId = null;
         lines.clear();
-        total.set(Money.format(BigDecimal.ZERO));
-        due = BigDecimal.ZERO;
+        due.set(BigDecimal.ZERO);
         cash.set("");
         card.set("");
+    }
+
+    private void refuse(String key) {
+        message.set("");
+        message.set(Texts.get(key));
     }
 
     private void finish(String refusal) {
         busy.set(false);
         message.set(refusal);
-    }
-
-    private static Optional<BigDecimal> amountOf(String typed) {
-        return typed == null || typed.isBlank() ? Optional.of(BigDecimal.ZERO) : Money.parse(typed);
     }
 }

@@ -6,7 +6,9 @@ import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.register.RegisterViewModel.State;
 import com.depottextile.caisse.ui.AnimatedView;
+import com.depottextile.caisse.ui.DialogView;
 import com.depottextile.caisse.ui.FormView;
+import com.depottextile.caisse.ui.ShellView;
 import com.depottextile.caisse.ui.TopBarView;
 import java.util.List;
 import java.util.Locale;
@@ -32,24 +34,29 @@ public class RegisterView extends BorderPane {
     private final TopBarView bar;
     private final StackPane body = new StackPane();
     private final RegisterViewModel model;
-    private final Function<CashSession, Node> openScreen;
+    private Function<CashSession, Node> openScreen = session -> new Label();
 
-    public RegisterView(RegisterViewModel model, Session session, Function<CashSession, Node> openScreen) {
+    public RegisterView(RegisterViewModel model, Session session, ShellView shell) {
         this.model = model;
-        this.openScreen = openScreen;
         this.bar = new TopBarView(session.user(), Bindings.createStringBinding(
-                () -> describe(model.registerProperty().get()), model.registerProperty()));
+                () -> describe(model.registerProperty().get()), model.registerProperty()), shell.serverReachable());
         setTop(bar);
         setCenter(body);
-        Label message = FormView.message("message-bad");
-        message.textProperty().bind(model.messageProperty());
-        Label notice = FormView.message("message-ok");
-        notice.textProperty().bind(model.noticeProperty());
-        VBox messages = new VBox(notice, message);
-        messages.getStyleClass().add("messages");
-        setBottom(messages);
+        model.messageProperty().addListener((property, before, now) -> shell.toasts().refuse(now));
+        model.noticeProperty().addListener((property, before, now) -> report(now, shell));
         model.stateProperty().addListener((property, before, now) -> AnimatedView.show(body, bodyFor(now)));
         AnimatedView.show(body, bodyFor(model.stateProperty().get()));
+    }
+
+    public void whenOpen(Function<CashSession, Node> screen) {
+        openScreen = screen;
+    }
+
+    private static void report(String closing, ShellView shell) {
+        if (!closing.isEmpty()) {
+            shell.overlay().open(new DialogView("register.closed.title", FormView.text(closing))
+                    .confirm("dialog.done", shell.overlay()::close));
+        }
     }
 
     public void onLogOut(Runnable action) {

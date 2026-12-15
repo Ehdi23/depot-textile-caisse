@@ -331,6 +331,33 @@ class CashViewModelTest {
         model.reasonProperty().set(reason);
     }
 
+    @Test
+    void aRefusalRepeatedIsAnnouncedAgainSoThatTheScreenShowsItAgain() {
+        List<String> said = new ArrayList<>();
+        model.messageProperty().addListener((property, before, now) -> {
+            if (!now.isEmpty()) {
+                said.add(now);
+            }
+        });
+
+        model.putIn();
+        model.putIn();
+        model.amountProperty().set("100");
+        model.takeOut();
+        model.takeOut();
+        model.close();
+        model.close();
+        model.whileASaleIsInProgress(() -> true);
+        model.close();
+        model.close();
+
+        assertThat(said).hasSize(8);
+        assertThat(said.subList(0, 2)).allMatch(text -> text.startsWith("Montant invalide."));
+        assertThat(said.subList(2, 4)).containsOnly("Indiquez le motif du mouvement d'espèces.");
+        assertThat(said.subList(4, 6)).allMatch(text -> text.startsWith("Montant invalide."));
+        assertThat(said.subList(6, 8)).allMatch(text -> text.startsWith("Terminez ou abandonnez la vente"));
+    }
+
     private CashViewModel model(java.util.concurrent.Executor background) {
         CashViewModel created = new CashViewModel(drawer, SESSION, CASH_SESSION, background, Runnable::run);
         created.whenClosed(closed::add);

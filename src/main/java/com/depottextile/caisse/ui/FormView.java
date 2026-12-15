@@ -30,6 +30,12 @@ public class FormView extends VBox {
         return label;
     }
 
+    public static Label text(String sentence) {
+        Label label = new Label(sentence);
+        label.setWrapText(true);
+        return label;
+    }
+
     public static VBox labelled(String key, Node field) {
         Label label = new Label(Texts.get(key));
         label.getStyleClass().add("field-label");

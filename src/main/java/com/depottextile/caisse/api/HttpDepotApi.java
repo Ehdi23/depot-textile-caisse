@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 public class HttpDepotApi implements DepotApi {
 
@@ -35,6 +36,8 @@ public class HttpDepotApi implements DepotApi {
     private final URI server;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(PATIENCE).build();
     private final ObjectMapper json = new ObjectMapper().registerModule(new JavaTimeModule());
+
+    private volatile Consumer<Boolean> reachability = reachable -> { };
 
     public HttpDepotApi(URI server) {
         this.server = server;
@@ -104,6 +107,10 @@ public class HttpDepotApi implements DepotApi {
     @Override
     public Sale sale(Session session, UUID saleId) {
         return read(send(as(session, get(SALES + "/" + saleId))), Sale.class);
+    }
+
+    public void whenReachabilityIsKnown(Consumer<Boolean> listener) {
+        reachability = listener;
     }
 
     @Override
@@ -202,11 +209,13 @@ public class HttpDepotApi implements DepotApi {
         try {
             HttpResponse<String> answer = http.send(request.build(),
                     HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            reachability.accept(true);
             if (answer.statusCode() < SUCCESS || answer.statusCode() >= REDIRECTION) {
                 throw new ApiException(answer.statusCode(), refusalOf(answer.body()));
             }
             return answer.body();
         } catch (IOException unreachable) {
+            reachability.accept(false);
             throw new ApiException(Texts.get("error.server.unreachable"));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();

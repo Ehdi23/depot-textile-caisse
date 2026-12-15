@@ -28,6 +28,14 @@ class MoneyTest {
     }
 
     @Test
+    void aFieldLeftEmptyIsNothingAndAnythingElseIsReadAsAnAmount() {
+        assertThat(Money.parseOrNothing(null)).contains(BigDecimal.ZERO);
+        assertThat(Money.parseOrNothing("  ")).contains(BigDecimal.ZERO);
+        assertThat(Money.parseOrNothing("1 500,50")).contains(new BigDecimal("1500.50"));
+        assertThat(Money.parseOrNothing("abc")).isEmpty();
+    }
+
+    @Test
     void anAmountIsShownTheFrenchWayInDinars() {
         assertThat(Money.format(new BigDecimal("5000"))).isEqualTo("5 000,00 DA");
         assertThat(Money.format(new BigDecimal("1234567.5"))).isEqualTo("1 234 567,50 DA");

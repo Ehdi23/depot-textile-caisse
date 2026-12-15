@@ -99,7 +99,7 @@ public class RegisterViewModel {
         }
         Optional<BigDecimal> amount = Money.parse(openingFloat.get());
         if (amount.isEmpty()) {
-            message.set(Texts.get("money.invalid"));
+            refuse("money.invalid");
             return;
         }
         busy.set(true);
@@ -173,5 +173,10 @@ public class RegisterViewModel {
                 screen.execute(() -> unavailable(refusal.getMessage()));
             }
         });
+    }
+
+    private void refuse(String key) {
+        message.set("");
+        message.set(Texts.get(key));
     }
 }

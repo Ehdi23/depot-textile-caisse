@@ -1,6 +1,7 @@
 package com.depottextile.caisse.login;
 
 import com.depottextile.caisse.i18n.Texts;
+import com.depottextile.caisse.ui.AnimatedView;
 import com.depottextile.caisse.ui.FormView;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -25,7 +26,13 @@ public class LoginView extends StackPane {
         submit.setOnAction(event -> model.logIn());
         Label message = FormView.message("message-bad");
         message.textProperty().bind(model.messageProperty());
-        getChildren().add(new FormView(FormView.title("login.title"), FormView.soft("login.subtitle"),
-                FormView.labelled("login.username", username), FormView.labelled("login.pin", pin), submit, message));
+        FormView card = new FormView(FormView.title("login.title"), FormView.soft("login.subtitle"),
+                FormView.labelled("login.username", username), FormView.labelled("login.pin", pin), submit, message);
+        model.messageProperty().addListener((property, before, now) -> {
+            if (!now.isEmpty()) {
+                AnimatedView.shake(card);
+            }
+        });
+        getChildren().add(card);
     }
 }

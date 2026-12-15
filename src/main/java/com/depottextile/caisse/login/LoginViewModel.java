@@ -56,7 +56,7 @@ public class LoginViewModel {
         String secret = pin.get();
         pin.set("");
         if (name.isEmpty() || secret.isBlank()) {
-            message.set(Texts.get("login.missing"));
+            refuse("login.missing");
             return;
         }
         busy.set(true);
@@ -79,5 +79,10 @@ public class LoginViewModel {
         if (session != null) {
             onLoggedIn.accept(session);
         }
+    }
+
+    private void refuse(String key) {
+        message.set("");
+        message.set(Texts.get(key));
     }
 }
