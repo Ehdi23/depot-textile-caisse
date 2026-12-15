@@ -4,7 +4,9 @@ import com.depottextile.caisse.api.CashSession;
 import com.depottextile.caisse.api.CatalogApi;
 import com.depottextile.caisse.api.HttpCatalogApi;
 import com.depottextile.caisse.api.HttpDepotApi;
+import com.depottextile.caisse.api.HttpReceptionApi;
 import com.depottextile.caisse.api.NameKind;
+import com.depottextile.caisse.api.ReceptionApi;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.Wire;
 import com.depottextile.caisse.cash.CashViewModel;
@@ -24,6 +26,9 @@ import com.depottextile.caisse.manage.NamesView;
 import com.depottextile.caisse.manage.NamesViewModel;
 import com.depottextile.caisse.manage.NewArticleViewModel;
 import com.depottextile.caisse.manage.SplitViewModel;
+import com.depottextile.caisse.reception.ReceptionScanViewModel;
+import com.depottextile.caisse.reception.ReceptionView;
+import com.depottextile.caisse.reception.ReceptionsViewModel;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
 import com.depottextile.caisse.sale.SaleDesk;
@@ -71,6 +76,7 @@ public class App extends Application {
     private final StackPane root = new StackPane(content, shell.overlay(), shell.toasts());
     private HttpDepotApi api;
     private CatalogApi catalog;
+    private ReceptionApi receptions;
     private Optional<PhoneScanner> phone = Optional.empty();
 
     @Override
@@ -79,6 +85,7 @@ public class App extends Application {
         wire.whenReachabilityIsKnown(answered -> Platform.runLater(() -> reachable.set(answered)));
         api = new HttpDepotApi(wire);
         catalog = new HttpCatalogApi(wire);
+        receptions = new HttpReceptionApi(wire);
         StackPane.setAlignment(shell.toasts(), Pos.BOTTOM_LEFT);
         PhoneScannerPort.from(System.getProperty(PhoneScannerPort.PROPERTY))
                 .ifPresent(port -> phone = Optional.of(phoneScannerOn(port)));
@@ -136,9 +143,19 @@ public class App extends Application {
         articles.load();
         Supplier<NewArticleViewModel> drafts = () -> new NewArticleViewModel(catalog, session, storeId, background,
                 Platform::runLater);
-        return new ManagementView().with("manage.articles", () -> catalogue(articles, article, drafts))
+        return new ManagementView().under("manage.catalogue")
+                .with("manage.articles", () -> catalogue(articles, article, drafts))
                 .with("manage.categories", () -> names(session, NameKind.CATEGORY, "manage.categories"))
-                .with("manage.brands", () -> names(session, NameKind.BRAND, "manage.brands"));
+                .with("manage.brands", () -> names(session, NameKind.BRAND, "manage.brands"))
+                .under("reception.heading").with("reception", () -> reception(session, storeId));
+    }
+
+    private Node reception(Session session, UUID storeId) {
+        ReceptionsViewModel list = new ReceptionsViewModel(receptions, session, storeId, background,
+                Platform::runLater);
+        list.load();
+        return new ReceptionView(list, new ReceptionScanViewModel(receptions, catalog, session, background,
+                Platform::runLater), shell);
     }
 
     private Node catalogue(ArticlesViewModel articles, ArticleSheet sheet, Supplier<NewArticleViewModel> drafts) {
