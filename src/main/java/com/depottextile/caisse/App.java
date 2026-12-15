@@ -4,6 +4,7 @@ import com.depottextile.caisse.api.CashSession;
 import com.depottextile.caisse.api.CatalogApi;
 import com.depottextile.caisse.api.HttpCatalogApi;
 import com.depottextile.caisse.api.HttpDepotApi;
+import com.depottextile.caisse.api.NameKind;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.Wire;
 import com.depottextile.caisse.cash.CashViewModel;
@@ -16,6 +17,8 @@ import com.depottextile.caisse.manage.ArticleViewModel;
 import com.depottextile.caisse.manage.ArticlesViewModel;
 import com.depottextile.caisse.manage.CatalogueView;
 import com.depottextile.caisse.manage.ManagementView;
+import com.depottextile.caisse.manage.NamesView;
+import com.depottextile.caisse.manage.NamesViewModel;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
 import com.depottextile.caisse.sale.SaleDesk;
@@ -121,7 +124,15 @@ public class App extends Application {
                 Platform::runLater);
         ArticleViewModel article = new ArticleViewModel(catalog, session, storeId, background, Platform::runLater);
         articles.load();
-        return new ManagementView().with("manage.articles", () -> new CatalogueView(articles, article, shell));
+        return new ManagementView().with("manage.articles", () -> new CatalogueView(articles, article, shell))
+                .with("manage.categories", () -> names(session, NameKind.CATEGORY, "manage.categories"))
+                .with("manage.brands", () -> names(session, NameKind.BRAND, "manage.brands"));
+    }
+
+    private Node names(Session session, NameKind kind, String keys) {
+        NamesViewModel names = new NamesViewModel(catalog, session, kind, background, Platform::runLater);
+        names.load();
+        return new NamesView(names, shell, keys);
     }
 
     private Node openRegister(RegisterViewModel model, Session session) {

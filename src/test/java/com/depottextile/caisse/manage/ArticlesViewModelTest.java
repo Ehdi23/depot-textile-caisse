@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.CatalogApi;
+import com.depottextile.caisse.api.NameKind;
 import com.depottextile.caisse.api.Named;
 import com.depottextile.caisse.api.ProductQuery;
 import com.depottextile.caisse.api.ProductStock;
@@ -193,8 +194,8 @@ class ArticlesViewModelTest {
         }
 
         @Override
-        public List<Named> categories(Session session) {
-            return List.copyOf(categories);
+        public List<Named> names(Session session, NameKind kind) {
+            return kind == NameKind.CATEGORY ? List.copyOf(categories) : List.of(new Named(null, "une marque"));
         }
 
         @Override

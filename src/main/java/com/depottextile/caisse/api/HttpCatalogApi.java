@@ -2,6 +2,7 @@ package com.depottextile.caisse.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -9,6 +10,7 @@ public class HttpCatalogApi implements CatalogApi {
 
     private static final String ONE_PAGE = "?size=" + MOST;
     private static final int LAST_MOVES = 20;
+    private static final String NAME = "name";
 
     private final Wire wire;
 
@@ -32,8 +34,24 @@ public class HttpCatalogApi implements CatalogApi {
     }
 
     @Override
-    public List<Named> categories(Session session) {
-        return wire.read(wire.get(session, "/api/categories" + ONE_PAGE), Names.class).content();
+    public List<Named> names(Session session, NameKind kind) {
+        return wire.read(wire.get(session, kind.path() + ONE_PAGE), Names.class).content();
+    }
+
+    @Override
+    public Named addName(Session session, NameKind kind, String name) {
+        return wire.read(wire.post(session, kind.path(), Map.of(NAME, name)), Named.class);
+    }
+
+    @Override
+    public Named rename(Session session, NameKind kind, Named renamed) {
+        String path = kind.path() + "/" + renamed.id();
+        return wire.read(wire.put(session, path, Map.of(NAME, renamed.name())), Named.class);
+    }
+
+    @Override
+    public void removeName(Session session, NameKind kind, UUID id) {
+        wire.delete(session, kind.path() + "/" + id);
     }
 
     @Override

@@ -2,6 +2,7 @@ package com.depottextile.caisse.manage;
 
 import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.CatalogApi;
+import com.depottextile.caisse.api.NameKind;
 import com.depottextile.caisse.api.Named;
 import com.depottextile.caisse.api.ProductQuery;
 import com.depottextile.caisse.api.ProductStock;
@@ -97,7 +98,7 @@ public class ArticlesViewModel {
     private void read(Object turn, ProductQuery query) {
         try {
             List<Named> names = new ArrayList<>(List.of(EVERY_CATEGORY));
-            names.addAll(api.categories(session));
+            names.addAll(api.names(session, NameKind.CATEGORY));
             List<ArticleRow> rows = rowsOf(api.products(session, query));
             screen.execute(() -> show(turn, names, rows));
         } catch (ApiException refusal) {

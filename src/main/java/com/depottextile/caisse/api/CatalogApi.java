@@ -9,7 +9,13 @@ public interface CatalogApi {
 
     List<ProductSummary> products(Session session, ProductQuery query);
 
-    List<Named> categories(Session session);
+    List<Named> names(Session session, NameKind kind);
+
+    Named addName(Session session, NameKind kind, String name);
+
+    Named rename(Session session, NameKind kind, Named renamed);
+
+    void removeName(Session session, NameKind kind, UUID id);
 
     List<ProductStock> stockOf(Session session, UUID storeId, List<UUID> productIds);
 
