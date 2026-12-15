@@ -9,6 +9,7 @@ import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -103,6 +104,49 @@ class HttpCatalogApiTest {
 
         assertThatThrownBy(() -> api().products(SESSION, new ProductQuery("", null, true)))
                 .isInstanceOf(ApiException.class).hasMessage("Accès refusé.");
+    }
+
+    @Test
+    void anArticleIsReadWithItsPricesAndItsVariants() {
+        answer = "{\"id\": \"" + ROBE + "\", \"reference\": \"RB-001\", \"name\": \"Robe\","
+                + " \"description\": null, \"category\": {\"id\": \"" + HAUTS + "\", \"name\": \"Hauts\"},"
+                + " \"brand\": null, \"purchasePrice\": 1800.00, \"salePrice\": 3800.00,"
+                + " \"alertThreshold\": 2, \"active\": true, \"createdAt\": \"2026-12-01T08:00:00Z\","
+                + " \"variants\": [{\"id\": \"" + JEAN + "\", \"sku\": \"RB-001-M\", \"size\": \"M\","
+                + " \"colour\": null, \"barcode\": \"6130000000060\", \"active\": true}]}";
+
+        Product product = api().product(SESSION, ROBE);
+
+        assertThat(received).containsExactly("GET /api/products/" + ROBE + " Bearer jeton-secret");
+        assertThat(product).isEqualTo(new Product(ROBE, "RB-001", "Robe", null, new Named(HAUTS, "Hauts"), null,
+                new BigDecimal("1800.00"), new BigDecimal("3800.00"), 2, true,
+                List.of(new Variant(JEAN, "RB-001-M", "M", null, "6130000000060", true))));
+    }
+
+    @Test
+    void theStockOfAVariantIsReadStoreByStore() {
+        answer = "{\"variantId\": \"" + JEAN + "\", \"total\": 9, \"stores\": [{\"variantId\": \"" + JEAN
+                + "\", \"storeId\": \"" + STORE + "\", \"quantity\": 6}]}";
+
+        VariantStock stock = api().stockOfVariant(SESSION, JEAN);
+
+        assertThat(received).containsExactly("GET /api/stock/variants/" + JEAN + " Bearer jeton-secret");
+        assertThat(stock.in(STORE)).isEqualTo(6);
+        assertThat(stock.in(HAUTS)).isZero();
+    }
+
+    @Test
+    void theLastMovementsOfAVariantInTheStoreAreRead() {
+        answer = "{\"content\": [{\"id\": \"" + ROBE + "\", \"type\": \"SALE\", \"quantity\": -1,"
+                + " \"quantityAfter\": 12, \"occurredAt\": \"2026-12-14T09:42:00Z\", \"reason\": null,"
+                + " \"documentType\": \"SALE\"}]}";
+
+        List<StockMove> moves = api().movements(SESSION, JEAN, STORE);
+
+        assertThat(received).containsExactly("GET /api/stock/movements?size=20&variantId=" + JEAN + "&storeId="
+                + STORE + " Bearer jeton-secret");
+        assertThat(moves).containsExactly(new StockMove(ROBE, "SALE", -1, 12,
+                Instant.parse("2026-12-14T09:42:00Z"), null));
     }
 
     private HttpCatalogApi api() {

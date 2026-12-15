@@ -9,6 +9,7 @@ import com.depottextile.caisse.api.ProductQuery;
 import com.depottextile.caisse.api.ProductStock;
 import com.depottextile.caisse.api.ProductSummary;
 import com.depottextile.caisse.api.Session;
+import com.depottextile.caisse.api.UnusedCatalogApi;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -172,7 +173,7 @@ class ArticlesViewModelTest {
                 true, 2, variants);
     }
 
-    private static final class FakeCatalog implements CatalogApi {
+    private static final class FakeCatalog extends UnusedCatalogApi {
 
         private final List<ProductSummary> products = new ArrayList<>();
         private final List<ProductStock> stock = new ArrayList<>();

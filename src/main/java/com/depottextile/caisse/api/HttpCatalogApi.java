@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 public class HttpCatalogApi implements CatalogApi {
 
     private static final String ONE_PAGE = "?size=" + MOST;
+    private static final int LAST_MOVES = 20;
 
     private final Wire wire;
 
@@ -40,6 +41,26 @@ public class HttpCatalogApi implements CatalogApi {
         String ids = productIds.stream().map(UUID::toString).collect(Collectors.joining(","));
         String path = "/api/stock/stores/" + storeId + "/products?productIds=" + ids;
         return List.of(wire.read(wire.get(session, path), ProductStock[].class));
+    }
+
+    @Override
+    public Product product(Session session, UUID id) {
+        return wire.read(wire.get(session, "/api/products/" + id), Product.class);
+    }
+
+    @Override
+    public VariantStock stockOfVariant(Session session, UUID variantId) {
+        return wire.read(wire.get(session, "/api/stock/variants/" + variantId), VariantStock.class);
+    }
+
+    @Override
+    public List<StockMove> movements(Session session, UUID variantId, UUID storeId) {
+        String path = "/api/stock/movements?size=" + LAST_MOVES + "&variantId=" + variantId + "&storeId=" + storeId;
+        return wire.read(wire.get(session, path), Moves.class).content();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Moves(List<StockMove> content) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

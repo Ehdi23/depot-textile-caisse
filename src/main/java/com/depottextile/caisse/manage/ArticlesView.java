@@ -6,6 +6,8 @@ import com.depottextile.caisse.manage.ArticleRow.StockLevel;
 import com.depottextile.caisse.money.Money;
 import com.depottextile.caisse.ui.FormView;
 import com.depottextile.caisse.ui.ShellView;
+import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
@@ -15,6 +17,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
@@ -33,6 +36,8 @@ public class ArticlesView extends VBox {
     private static final double FILTER_WIDTH = 180;
     private static final double DIMMED = 0.55;
 
+    private Consumer<UUID> open = productId -> { };
+
     public ArticlesView(ArticlesViewModel model, ShellView shell) {
         super(SPACING);
         Label hint = FormView.message("soft");
@@ -41,6 +46,10 @@ public class ArticlesView extends VBox {
         VBox.setVgrow(table, Priority.ALWAYS);
         getChildren().addAll(FormView.title("manage.articles"), filters(model), table, hint);
         shell.toasts().refusalsOf(model.messageProperty());
+    }
+
+    public void onOpen(Consumer<UUID> action) {
+        open = action;
     }
 
     private static HBox filters(ArticlesViewModel model) {
@@ -74,11 +83,12 @@ public class ArticlesView extends VBox {
         };
     }
 
-    private static Node table(ArticlesViewModel model) {
+    private Node table(ArticlesViewModel model) {
         TableView<ArticleRow> table = new TableView<>(model.getArticles());
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
         table.setPlaceholder(FormView.soft("manage.articles.none"));
         table.setFocusTraversable(false);
+        table.setRowFactory(view -> opening());
         table.getColumns().add(fixed(column("manage.column.reference", row -> row.product().reference()),
                 REFERENCE_WIDTH));
         table.getColumns().add(article());
@@ -90,6 +100,17 @@ public class ArticlesView extends VBox {
         table.getColumns().add(stock());
         table.getColumns().add(state());
         return table;
+    }
+
+    private TableRow<ArticleRow> opening() {
+        TableRow<ArticleRow> row = new TableRow<>();
+        row.getStyleClass().add("clickable");
+        row.setOnMouseClicked(click -> {
+            if (!row.isEmpty()) {
+                open.accept(row.getItem().product().id());
+            }
+        });
+        return row;
     }
 
     private static String categoryOf(ArticleRow row) {

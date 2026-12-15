@@ -12,4 +12,10 @@ public interface CatalogApi {
     List<Named> categories(Session session);
 
     List<ProductStock> stockOf(Session session, UUID storeId, List<UUID> productIds);
+
+    Product product(Session session, UUID id);
+
+    VariantStock stockOfVariant(Session session, UUID variantId);
+
+    List<StockMove> movements(Session session, UUID variantId, UUID storeId);
 }
