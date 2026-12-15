@@ -1,0 +1,70 @@
+package com.depottextile.caisse.api;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+public class HttpReceptionApi implements ReceptionApi {
+
+    private static final String RECEPTIONS = "/api/receptions";
+
+    private final Wire wire;
+
+    public HttpReceptionApi(Wire wire) {
+        this.wire = wire;
+    }
+
+    @Override
+    public Reception create(Session session, NewReception asked) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("requestId", asked.requestId());
+        body.put("storeId", asked.storeId());
+        body.put("label", asked.label());
+        return wire.read(wire.post(session, RECEPTIONS, body), Reception.class);
+    }
+
+    @Override
+    public List<ReceptionSummary> drafts(Session session, UUID storeId) {
+        String path = RECEPTIONS + "?size=" + CatalogApi.MOST + "&status=DRAFT&storeId=" + storeId;
+        return wire.read(wire.get(session, path), Summaries.class).content();
+    }
+
+    @Override
+    public Reception reception(Session session, UUID id) {
+        return wire.read(wire.get(session, RECEPTIONS + "/" + id), Reception.class);
+    }
+
+    @Override
+    public Reception scan(Session session, UUID receptionId, CartonScan scan) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("requestId", scan.requestId());
+        body.put("code", scan.code());
+        body.put("brandId", scan.brandId());
+        body.put("categoryId", scan.categoryId());
+        body.put("piecesPerCarton", scan.piecesPerCarton());
+        return wire.read(wire.post(session, RECEPTIONS + "/" + receptionId + "/scans", body), Reception.class);
+    }
+
+    @Override
+    public Reception setCartons(Session session, LineRef line, Cartons cartons) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("count", cartons.count());
+        body.put("piecesPerCarton", cartons.piecesPerCarton());
+        return wire.read(wire.put(session, pathOf(line) + "/cartons", body), Reception.class);
+    }
+
+    @Override
+    public Reception removeLine(Session session, LineRef line) {
+        return wire.read(wire.delete(session, pathOf(line)), Reception.class);
+    }
+
+    private static String pathOf(LineRef line) {
+        return RECEPTIONS + "/" + line.receptionId() + "/lines/" + line.lineId();
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Summaries(List<ReceptionSummary> content) {
+    }
+}

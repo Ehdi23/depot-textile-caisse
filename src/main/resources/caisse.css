@@ -327,3 +327,9 @@
 .shelf-label-price { -fx-text-fill: black; -fx-font-size: 14px; -fx-font-weight: bold; }
 .scroll-pane { -fx-background-color: transparent; }
 .scroll-pane > .viewport { -fx-background-color: transparent; }
+.combo-box:editable > .text-field {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-padding: 7 10 7 10;
+}
+.combo-box > .arrow-button { -fx-background-color: transparent; }

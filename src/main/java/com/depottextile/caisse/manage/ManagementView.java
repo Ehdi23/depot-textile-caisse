@@ -21,15 +21,19 @@ public class ManagementView extends HBox {
     private final ToggleGroup sections = new ToggleGroup();
 
     public ManagementView() {
-        Label heading = new Label(Texts.get("manage.catalogue"));
-        heading.getStyleClass().add("rail-heading");
         rail.getStyleClass().add("rail");
         rail.setMinWidth(RAIL_WIDTH);
         rail.setPrefWidth(RAIL_WIDTH);
-        rail.getChildren().add(heading);
         content.getStyleClass().add("work");
         HBox.setHgrow(content, Priority.ALWAYS);
         getChildren().addAll(rail, content);
+    }
+
+    public ManagementView under(String key) {
+        Label heading = new Label(Texts.get(key));
+        heading.getStyleClass().add("rail-heading");
+        rail.getChildren().add(heading);
+        return this;
     }
 
     public ManagementView with(String key, Supplier<Node> screen) {
