@@ -4,9 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.Cartons;
+import com.depottextile.caisse.api.InvoiceFile;
 import com.depottextile.caisse.api.InvoiceLine;
 import com.depottextile.caisse.api.NameKind;
 import com.depottextile.caisse.api.Named;
+import com.depottextile.caisse.api.ReadLine;
 import com.depottextile.caisse.api.Reception;
 import com.depottextile.caisse.api.ReceptionLine;
 import com.depottextile.caisse.api.ReceptionLine.Quantities;
@@ -244,6 +246,72 @@ class InvoiceViewModelTest {
         assertThat(model.busyProperty().get()).isFalse();
         assertThat(validated).isEmpty();
         assertThat(model.noticeProperty().get()).isEmpty();
+    }
+
+    @Test
+    void theLinesReadFromTheFileReplaceTheOnesTypedAndGuessTheBrandFromTheWordsOfTheInvoice() {
+        model.open(RECEPTION);
+        fill(0, "ancienne", "Zara", "", "1", "1");
+
+        model.propose(new InvoiceFile("application/pdf", 1, 1, "DONE", List.of(
+                new ReadLine("T-SHIRTS zara HOMME", 48, new BigDecimal("850.00"), false),
+                new ReadLine("JEANS SAHARA", null, null, true), new ReadLine(null, 3, null, false))));
+
+        assertThat(model.getRows()).hasSize(3);
+        InvoiceRow shirts = model.getRows().get(0);
+        assertThat(shirts.labelProperty().get()).isEqualTo("T-SHIRTS zara HOMME");
+        assertThat(shirts.brandProperty().get()).isEqualTo("Zara");
+        assertThat(shirts.quantityProperty().get()).isEqualTo("48");
+        assertThat(shirts.priceProperty().get()).isEqualTo("850,00");
+        assertThat(shirts.doubtfulProperty().get()).isFalse();
+        InvoiceRow jeans = model.getRows().get(1);
+        assertThat(jeans.brandProperty().get()).isEmpty();
+        assertThat(jeans.quantityProperty().get()).isEmpty();
+        assertThat(jeans.priceProperty().get()).isEmpty();
+        assertThat(jeans.doubtfulProperty().get()).isTrue();
+        assertThat(model.getRows().get(2).labelProperty().get()).isEmpty();
+        assertThat(model.getRows().get(2).quantityProperty().get()).isEqualTo("3");
+    }
+
+    @Test
+    void aFileThatWasNotReadOrReadEmptyLeavesTheLinesTyped() {
+        model.open(RECEPTION);
+        fill(0, "tapée", "Zara", "", "1", "1");
+
+        model.propose(new InvoiceFile("image/png", 1, 1, "UNAVAILABLE", List.of()));
+        model.propose(new InvoiceFile("image/png", 1, 1, "FAILED",
+                List.of(new ReadLine("ignorée", 1, BigDecimal.ONE, false))));
+        model.propose(new InvoiceFile("image/png", 1, 1, "DONE", List.of()));
+
+        assertThat(model.getRows()).hasSize(1);
+        assertThat(model.getRows().get(0).labelProperty().get()).isEqualTo("tapée");
+    }
+
+    @Test
+    void aLineReadWithDoubtBlocksTheInvoiceUntilItIsConfirmedOrCorrected() {
+        model.open(RECEPTION);
+        model.propose(new InvoiceFile("application/pdf", 1, 1, "DONE", List.of(
+                new ReadLine("JEANS", 2, new BigDecimal("2200.00"), true))));
+        InvoiceRow jeans = model.getRows().get(0);
+        jeans.brandProperty().set("Zara");
+
+        assertThat(refusalOf()).isEqualTo("La ligne « JEANS » a été mal lue : vérifiez-la puis confirmez-la.");
+        assertThat(sent).isEmpty();
+
+        model.confirm(jeans);
+        model.validate();
+        assertThat(sent).hasSize(1);
+
+        model.propose(new InvoiceFile("application/pdf", 1, 1, "DONE", List.of(
+                new ReadLine("JEANS", 2, new BigDecimal("2200.00"), true))));
+        model.getRows().get(0).brandProperty().set("Zara");
+        assertThat(model.getRows().get(0).doubtfulProperty().get()).isTrue();
+        model.getRows().get(0).quantityProperty().set("24");
+        assertThat(model.getRows().get(0).doubtfulProperty().get()).isFalse();
+
+        model.getRows().get(0).doubtfulProperty().set(true);
+        model.getRows().get(0).priceProperty().set("2 300");
+        assertThat(model.getRows().get(0).doubtfulProperty().get()).isFalse();
     }
 
     @Test

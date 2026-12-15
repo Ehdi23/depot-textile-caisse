@@ -2,8 +2,10 @@ package com.depottextile.caisse.api;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import java.util.LinkedHashMap;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 public class HttpReceptionApi implements ReceptionApi {
@@ -79,6 +81,32 @@ public class HttpReceptionApi implements ReceptionApi {
     public Reception setInvoice(Session session, UUID receptionId, List<InvoiceLine> lines) {
         return wire.read(wire.put(session, RECEPTIONS + "/" + receptionId + "/invoice", Map.of("lines", lines)),
                 Reception.class);
+    }
+
+    @Override
+    public InvoiceFile uploadInvoice(Session session, UUID receptionId, Path file) {
+        return wire.read(wire.upload(session, fileOf(receptionId), file), InvoiceFile.class);
+    }
+
+    @Override
+    public Optional<InvoiceFile> invoiceFile(Session session, UUID receptionId) {
+        try {
+            return Optional.of(wire.read(wire.get(session, fileOf(receptionId)), InvoiceFile.class));
+        } catch (ApiException refusal) {
+            if (refusal.isNotFound()) {
+                return Optional.empty();
+            }
+            throw refusal;
+        }
+    }
+
+    @Override
+    public byte[] invoicePage(Session session, UUID receptionId, int page) {
+        return wire.bytes(session, fileOf(receptionId) + "/pages/" + page);
+    }
+
+    private static String fileOf(UUID receptionId) {
+        return RECEPTIONS + "/" + receptionId + "/invoice-file";
     }
 
     private static String pathOf(LineRef line) {

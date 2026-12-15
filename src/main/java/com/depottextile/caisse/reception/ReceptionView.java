@@ -29,14 +29,24 @@ public class ReceptionView extends StackPane {
     private Consumer<Boolean> scanning = onScreen -> { };
     private UUID current;
 
-    public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, ReceptionScanViewModel scan,
+    public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, InvoiceFileViewModel file,
+            ReceptionScanViewModel scan,
             ReceptionSortViewModel sort, LineSortViewModel line) {
+
+        public Models {
+            file.whenRead(invoice::propose);
+        }
+
+        void openInvoice(UUID receptionId) {
+            invoice.open(receptionId);
+            file.open(receptionId);
+        }
     }
 
     public ReceptionView(Models models, ShellView shell) {
         this.cartons = new ReceptionScanView(models.scan(), shell);
-        InvoiceView invoice = new InvoiceView(models.invoice(), shell);
-        toInvoice = chip("reception.step.invoice", () -> show(invoice, models.invoice()::open));
+        InvoiceView invoice = new InvoiceView(models.invoice(), models.file(), shell);
+        toInvoice = chip("reception.step.invoice", () -> show(invoice, models::openInvoice));
         toScan = chip("reception.step.scan", () -> show(cartons, models.scan()::open));
         ReceptionSortView sorting = new ReceptionSortView(models.sort(), models.line(), shell);
         toSort = chip("reception.step.sort", () -> show(sorting, models.sort()::open));
