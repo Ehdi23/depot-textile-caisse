@@ -1,0 +1,111 @@
+package com.depottextile.caisse.api;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class HttpCatalogApiTest {
+
+    private static final Session SESSION = new Session("jeton-secret", null, null);
+    private static final UUID STORE = UUID.fromString("10000000-0000-0000-0000-000000000001");
+    private static final UUID HAUTS = UUID.fromString("30000000-0000-0000-0000-000000000001");
+    private static final UUID ROBE = UUID.fromString("40000000-0000-0000-0000-000000000001");
+    private static final UUID JEAN = UUID.fromString("40000000-0000-0000-0000-000000000002");
+
+    private final List<String> received = new ArrayList<>();
+    private HttpServer server;
+    private int status = 200;
+    private String answer = "{\"content\": []}";
+
+    @BeforeEach
+    void startAServerThatAnswersWhatTheTestDecides() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/", exchange -> {
+            received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " "
+                    + exchange.getRequestHeaders().getFirst("Authorization"));
+            byte[] body = answer.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        server.start();
+    }
+
+    @AfterEach
+    void stopTheServer() {
+        server.stop(0);
+    }
+
+    @Test
+    void theArticlesOnSaleAreAskedInOnePageAndReadWithWhatTheListShows() {
+        answer = "{\"content\": [{\"id\": \"" + ROBE + "\", \"reference\": \"RB-001\", \"name\": \"Robe d'été\","
+                + " \"categoryName\": \"Robes\", \"brandName\": null, \"salePrice\": 3800.00, \"active\": true,"
+                + " \"alertThreshold\": 2, \"variantCount\": 3, \"later\": \"ignored\"}]}";
+
+        List<ProductSummary> found = api().products(SESSION, new ProductQuery("", null, false));
+
+        assertThat(received).containsExactly("GET /api/products?size=200&active=true Bearer jeton-secret");
+        assertThat(found).containsExactly(new ProductSummary(ROBE, "RB-001", "Robe d'été", "Robes", null,
+                new BigDecimal("3800.00"), true, 2, 3));
+    }
+
+    @Test
+    void theTextTypedAndTheCategoryChosenNarrowTheQuestion() {
+        api().products(SESSION, new ProductQuery("  robe d'été & co ", HAUTS, false));
+
+        assertThat(received).containsExactly("GET /api/products?size=200&q=robe%20d%27%C3%A9t%C3%A9%20%26%20co"
+                + "&categoryId=" + HAUTS + "&active=true Bearer jeton-secret");
+    }
+
+    @Test
+    void askingForTheInactiveOnesTooDropsTheFilterOnTheState() {
+        api().products(SESSION, new ProductQuery(null, null, true));
+
+        assertThat(received).containsExactly("GET /api/products?size=200 Bearer jeton-secret");
+    }
+
+    @Test
+    void theCategoriesAreReadInOnePage() {
+        answer = "{\"content\": [{\"id\": \"" + HAUTS + "\", \"name\": \"Hauts\"}]}";
+
+        assertThat(api().categories(SESSION)).containsExactly(new Named(HAUTS, "Hauts"));
+        assertThat(received).containsExactly("GET /api/categories?size=200 Bearer jeton-secret");
+    }
+
+    @Test
+    void theStockOfTheArticlesShownIsAskedForTheStoreOfTheRegister() {
+        answer = "[{\"productId\": \"" + ROBE + "\", \"total\": 1, \"lowest\": 0},"
+                + " {\"productId\": \"" + JEAN + "\", \"total\": 10, \"lowest\": 4}]";
+
+        List<ProductStock> stock = api().stockOf(SESSION, STORE, List.of(ROBE, JEAN));
+
+        assertThat(received).containsExactly("GET /api/stock/stores/" + STORE + "/products?productIds=" + ROBE
+                + "," + JEAN + " Bearer jeton-secret");
+        assertThat(stock).containsExactly(new ProductStock(ROBE, 1, 0), new ProductStock(JEAN, 10, 4));
+    }
+
+    @Test
+    void aRefusalOfTheServerIsSaidWithItsOwnWords() {
+        status = 403;
+        answer = "{\"detail\": \"Accès refusé.\"}";
+
+        assertThatThrownBy(() -> api().products(SESSION, new ProductQuery("", null, true)))
+                .isInstanceOf(ApiException.class).hasMessage("Accès refusé.");
+    }
+
+    private HttpCatalogApi api() {
+        return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
+    }
+}

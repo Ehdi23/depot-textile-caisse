@@ -28,4 +28,12 @@ class CashierTest {
     private static Cashier named(String displayName) {
         return new Cashier(UUID.randomUUID(), "amina", displayName, "CASHIER");
     }
+
+    @Test
+    void aManagerAndAnAdministratorMayManageTheShopACashierMayNot() {
+        assertThat(new Cashier(null, "m", "M", "MANAGER").canManage()).isTrue();
+        assertThat(new Cashier(null, "a", "A", "ADMIN").canManage()).isTrue();
+        assertThat(new Cashier(null, "c", "C", "CASHIER").canManage()).isFalse();
+        assertThat(new Cashier(null, "x", "X", null).canManage()).isFalse();
+    }
 }

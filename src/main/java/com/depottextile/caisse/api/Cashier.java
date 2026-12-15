@@ -18,4 +18,8 @@ public record Cashier(UUID id, String username, String displayName, String role)
                 : name.substring(0, Math.min(2, name.length()));
         return letters.toUpperCase(Locale.ROOT);
     }
+
+    public boolean canManage() {
+        return "MANAGER".equals(role) || "ADMIN".equals(role);
+    }
 }

@@ -8,11 +8,13 @@ import com.depottextile.caisse.register.RegisterViewModel.State;
 import com.depottextile.caisse.ui.AnimatedView;
 import com.depottextile.caisse.ui.DialogView;
 import com.depottextile.caisse.ui.FormView;
+import com.depottextile.caisse.ui.OverlayView;
 import com.depottextile.caisse.ui.ShellView;
 import com.depottextile.caisse.ui.TopBarView;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
 import javafx.collections.ListChangeListener;
@@ -20,6 +22,8 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -35,6 +39,9 @@ public class RegisterView extends BorderPane {
     private final StackPane body = new StackPane();
     private final RegisterViewModel model;
     private Function<CashSession, Node> openScreen = session -> new Label();
+    private final Button management = new Button(Texts.get("manage.open"));
+    private Node desk = new Label();
+    private boolean managing;
 
     public RegisterView(RegisterViewModel model, Session session, ShellView shell) {
         this.model = model;
@@ -44,8 +51,39 @@ public class RegisterView extends BorderPane {
         setCenter(body);
         model.messageProperty().addListener((property, before, now) -> shell.toasts().refuse(now));
         model.noticeProperty().addListener((property, before, now) -> report(now, shell));
-        model.stateProperty().addListener((property, before, now) -> AnimatedView.show(body, bodyFor(now)));
+        model.stateProperty().addListener((property, before, now) -> {
+            leaveManagement();
+            AnimatedView.show(body, bodyFor(now));
+        });
         AnimatedView.show(body, bodyFor(model.stateProperty().get()));
+    }
+
+    public void offerManagement(Supplier<Node> screen, OverlayView overlay) {
+        management.visibleProperty().bind(model.stateProperty().isEqualTo(State.OPEN));
+        management.managedProperty().bind(management.visibleProperty());
+        management.setOnAction(event -> {
+            managing = !managing;
+            management.setText(Texts.get(managing ? "manage.back" : "manage.open"));
+            AnimatedView.show(body, managing ? screen.get() : desk);
+        });
+        bar.offer(management);
+        sceneProperty().addListener((property, before, now) -> {
+            if (now != null) {
+                now.addEventFilter(KeyEvent.KEY_PRESSED, key -> shortcut(key, overlay));
+            }
+        });
+    }
+
+    private void shortcut(KeyEvent key, OverlayView overlay) {
+        if (key.getCode() == KeyCode.F9 && management.isVisible() && !overlay.isOpen()) {
+            management.fire();
+            key.consume();
+        }
+    }
+
+    private void leaveManagement() {
+        managing = false;
+        management.setText(Texts.get("manage.open"));
     }
 
     public void whenOpen(Function<CashSession, Node> screen) {
@@ -68,9 +106,14 @@ public class RegisterView extends BorderPane {
             case LOADING -> new Label(Texts.get("register.loading"));
             case CHOOSING -> choice();
             case CLOSED -> opening();
-            case OPEN -> openScreen.apply(model.cashSessionProperty().get());
+            case OPEN -> open();
             case UNAVAILABLE -> unavailable();
         };
+    }
+
+    private Node open() {
+        desk = openScreen.apply(model.cashSessionProperty().get());
+        return desk;
     }
 
     private Node choice() {
