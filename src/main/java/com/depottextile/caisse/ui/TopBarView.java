@@ -40,6 +40,12 @@ public class TopBarView extends HBox {
         getChildren().addAll(name, who(cashier), where(register), gap, server(reachable), clock(), logOut);
     }
 
+    public void offer(Button action) {
+        action.getStyleClass().add("ghost");
+        action.setFocusTraversable(false);
+        getChildren().add(getChildren().indexOf(logOut), action);
+    }
+
     public void onLogOut(Runnable action) {
         logOut.setOnAction(event -> action.run());
     }

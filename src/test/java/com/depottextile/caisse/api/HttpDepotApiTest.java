@@ -139,8 +139,9 @@ class HttpDepotApiTest {
     @Test
     void whoeverListensIsToldAtEachCallWhetherTheServerAnswered() {
         List<Boolean> reachable = new ArrayList<>();
-        HttpDepotApi api = api();
-        api.whenReachabilityIsKnown(reachable::add);
+        Wire wire = wire();
+        wire.whenReachabilityIsKnown(reachable::add);
+        HttpDepotApi api = new HttpDepotApi(wire);
         status = 200;
         answer = "[]";
         api.registers(SESSION);
@@ -158,7 +159,7 @@ class HttpDepotApiTest {
         URI nowhere = URI.create("http://localhost:" + server.getAddress().getPort());
         server.stop(0);
 
-        assertThatThrownBy(() -> new HttpDepotApi(nowhere).logInWithPin("amina", PIN))
+        assertThatThrownBy(() -> new HttpDepotApi(new Wire(nowhere)).logInWithPin("amina", PIN))
                 .isInstanceOf(ApiException.class)
                 .hasMessageStartingWith("Le serveur de la boutique ne répond pas.")
                 .hasMessageNotContaining(PIN)
@@ -423,6 +424,10 @@ class HttpDepotApiTest {
     }
 
     private HttpDepotApi api() {
-        return new HttpDepotApi(URI.create("http://localhost:" + server.getAddress().getPort()));
+        return new HttpDepotApi(wire());
+    }
+
+    private Wire wire() {
+        return new Wire(URI.create("http://localhost:" + server.getAddress().getPort()));
     }
 }

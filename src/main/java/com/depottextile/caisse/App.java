@@ -1,14 +1,20 @@
 package com.depottextile.caisse;
 
 import com.depottextile.caisse.api.CashSession;
+import com.depottextile.caisse.api.CatalogApi;
+import com.depottextile.caisse.api.HttpCatalogApi;
 import com.depottextile.caisse.api.HttpDepotApi;
 import com.depottextile.caisse.api.Session;
+import com.depottextile.caisse.api.Wire;
 import com.depottextile.caisse.cash.CashViewModel;
 import com.depottextile.caisse.desk.DeskView;
 import com.depottextile.caisse.held.HeldSalesViewModel;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
+import com.depottextile.caisse.manage.ArticlesView;
+import com.depottextile.caisse.manage.ArticlesViewModel;
+import com.depottextile.caisse.manage.ManagementView;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
 import com.depottextile.caisse.sale.SaleDesk;
@@ -26,6 +32,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.file.Path;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import javafx.application.Application;
@@ -53,12 +60,15 @@ public class App extends Application {
     private final ShellView shell = new ShellView(new OverlayView(), new ToastsView(), reachable);
     private final StackPane root = new StackPane(content, shell.overlay(), shell.toasts());
     private HttpDepotApi api;
+    private CatalogApi catalog;
     private Optional<PhoneScanner> phone = Optional.empty();
 
     @Override
     public void start(Stage stage) {
-        api = new HttpDepotApi(ServerAddress.from(System.getProperty(ServerAddress.PROPERTY)));
-        api.whenReachabilityIsKnown(answered -> Platform.runLater(() -> reachable.set(answered)));
+        Wire wire = new Wire(ServerAddress.from(System.getProperty(ServerAddress.PROPERTY)));
+        wire.whenReachabilityIsKnown(answered -> Platform.runLater(() -> reachable.set(answered)));
+        api = new HttpDepotApi(wire);
+        catalog = new HttpCatalogApi(wire);
         StackPane.setAlignment(shell.toasts(), Pos.BOTTOM_LEFT);
         PhoneScannerPort.from(System.getProperty(PhoneScannerPort.PROPERTY))
                 .ifPresent(port -> phone = Optional.of(phoneScannerOn(port)));
@@ -97,8 +107,19 @@ public class App extends Application {
         RegisterView view = new RegisterView(model, session, shell);
         view.whenOpen(cashSession -> openRegister(model, session));
         view.onLogOut(this::showLogin);
+        if (session.user().canManage()) {
+            view.offerManagement(() -> management(session, model.cashSessionProperty().get().storeId()),
+                    shell.overlay());
+        }
         AnimatedView.show(content, view);
         model.load();
+    }
+
+    private Node management(Session session, UUID storeId) {
+        ArticlesViewModel articles = new ArticlesViewModel(catalog, session, storeId, background,
+                Platform::runLater);
+        articles.load();
+        return new ManagementView().with("manage.articles", () -> new ArticlesView(articles, shell));
     }
 
     private Node openRegister(RegisterViewModel model, Session session) {
