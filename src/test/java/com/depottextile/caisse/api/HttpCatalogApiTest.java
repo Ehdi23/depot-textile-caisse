@@ -34,10 +34,11 @@ class HttpCatalogApiTest {
     void startAServerThatAnswersWhatTheTestDecides() throws IOException {
         server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
         server.createContext("/", exchange -> {
+            String sent = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " "
-                    + exchange.getRequestHeaders().getFirst("Authorization"));
+                    + exchange.getRequestHeaders().getFirst("Authorization") + (sent.isEmpty() ? "" : " " + sent));
             byte[] body = answer.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(status, body.length);
+            exchange.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -78,11 +79,42 @@ class HttpCatalogApiTest {
     }
 
     @Test
-    void theCategoriesAreReadInOnePage() {
+    void theCategoriesAndTheBrandsAreEachReadInOnePage() {
         answer = "{\"content\": [{\"id\": \"" + HAUTS + "\", \"name\": \"Hauts\"}]}";
 
-        assertThat(api().categories(SESSION)).containsExactly(new Named(HAUTS, "Hauts"));
-        assertThat(received).containsExactly("GET /api/categories?size=200 Bearer jeton-secret");
+        assertThat(api().names(SESSION, NameKind.CATEGORY)).containsExactly(new Named(HAUTS, "Hauts"));
+        assertThat(api().names(SESSION, NameKind.BRAND)).containsExactly(new Named(HAUTS, "Hauts"));
+        assertThat(received).containsExactly("GET /api/categories?size=200 Bearer jeton-secret",
+                "GET /api/brands?size=200 Bearer jeton-secret");
+    }
+
+    @Test
+    void aBrandIsCreatedWithItsNameAndComesBackWithItsIdentifier() {
+        status = 201;
+        answer = "{\"id\": \"" + HAUTS + "\", \"name\": \"Zara\"}";
+
+        assertThat(api().addName(SESSION, NameKind.BRAND, "Zara")).isEqualTo(new Named(HAUTS, "Zara"));
+        assertThat(received).containsExactly("POST /api/brands Bearer jeton-secret {\"name\":\"Zara\"}");
+    }
+
+    @Test
+    void aCategoryIsRenamedOnItsOwnAddress() {
+        answer = "{\"id\": \"" + HAUTS + "\", \"name\": \"Vestes\"}";
+
+        assertThat(api().rename(SESSION, NameKind.CATEGORY, new Named(HAUTS, "Vestes")))
+                .isEqualTo(new Named(HAUTS, "Vestes"));
+        assertThat(received).containsExactly("PUT /api/categories/" + HAUTS
+                + " Bearer jeton-secret {\"name\":\"Vestes\"}");
+    }
+
+    @Test
+    void aBrandIsRemovedOnItsOwnAddress() {
+        status = 204;
+        answer = "";
+
+        api().removeName(SESSION, NameKind.BRAND, HAUTS);
+
+        assertThat(received).containsExactly("DELETE /api/brands/" + HAUTS + " Bearer jeton-secret");
     }
 
     @Test

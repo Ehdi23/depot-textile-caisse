@@ -12,7 +12,22 @@ public class UnusedCatalogApi implements CatalogApi {
     }
 
     @Override
-    public List<Named> categories(Session session) {
+    public List<Named> names(Session session, NameKind kind) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Named addName(Session session, NameKind kind, String name) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Named rename(Session session, NameKind kind, Named renamed) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void removeName(Session session, NameKind kind, UUID id) {
         throw new UnsupportedOperationException();
     }
 
