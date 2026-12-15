@@ -36,4 +36,6 @@ public interface CatalogApi {
     Variant updateVariant(Session session, UUID productId, Variant variant);
 
     List<ShelfLabel> labels(Session session, UUID productId);
+
+    void splitStock(Session session, StockSplit split);
 }

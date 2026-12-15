@@ -268,6 +268,21 @@ class HttpCatalogApiTest {
                 null, new BigDecimal("3800.00")));
     }
 
+    @Test
+    void aLotIsSplitInOneRequestThatCarriesItsOwnIdentifier() {
+        status = 201;
+        answer = "{}";
+        UUID request = UUID.fromString("50000000-0000-0000-0000-000000000001");
+
+        api().splitStock(SESSION, new StockSplit(request, STORE, JEAN,
+                List.of(new SplitPart("M", "Rouge", 12), new SplitPart(null, "Bleu", 10))));
+
+        assertThat(received).containsExactly("POST /api/stock/splits Bearer jeton-secret {\"requestId\":\"" + request
+                + "\",\"storeId\":\"" + STORE + "\",\"variantId\":\"" + JEAN + "\",\"parts\":["
+                + "{\"size\":\"M\",\"colour\":\"Rouge\",\"quantity\":12},"
+                + "{\"size\":null,\"colour\":\"Bleu\",\"quantity\":10}]}");
+    }
+
     private HttpCatalogApi api() {
         return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

@@ -141,6 +141,16 @@ public class HttpCatalogApi implements CatalogApi {
     }
 
     @Override
+    public void splitStock(Session session, StockSplit split) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("requestId", split.requestId());
+        body.put("storeId", split.storeId());
+        body.put("variantId", split.variantId());
+        body.put("parts", split.parts());
+        wire.post(session, "/api/stock/splits", body);
+    }
+
+    @Override
     public void correctStock(Session session, StockCorrection correction) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("variantId", correction.variantId());
