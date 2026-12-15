@@ -125,6 +125,17 @@ public class HttpCatalogApi implements CatalogApi {
     }
 
     @Override
+    public Variant updateVariant(Session session, UUID productId, Variant variant) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("size", variant.size());
+        body.put("colour", variant.colour());
+        body.put("barcode", variant.barcode());
+        body.put("active", variant.active());
+        String path = PRODUCTS + "/" + productId + "/variants/" + variant.id();
+        return wire.read(wire.put(session, path, body), Variant.class);
+    }
+
+    @Override
     public void correctStock(Session session, StockCorrection correction) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("variantId", correction.variantId());

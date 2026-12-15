@@ -32,4 +32,6 @@ public interface CatalogApi {
     Product updateProduct(Session session, UUID id, ProductEdit edit);
 
     Variant addVariant(Session session, UUID productId, NewVariant variant);
+
+    Variant updateVariant(Session session, UUID productId, Variant variant);
 }

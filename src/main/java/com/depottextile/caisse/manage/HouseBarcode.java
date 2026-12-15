@@ -1,5 +1,6 @@
 package com.depottextile.caisse.manage;
 
+import java.security.SecureRandom;
 import java.util.function.IntSupplier;
 
 /** Codes that start with 2 are kept by the barcode standard for the own use of a shop. */
@@ -9,7 +10,13 @@ public final class HouseBarcode {
     private static final int ODD_WEIGHT = 3;
     private static final int TEN = 10;
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private HouseBarcode() {
+    }
+
+    public static String drawn() {
+        return next(() -> RANDOM.nextInt(TEN));
     }
 
     public static String next(IntSupplier digit) {

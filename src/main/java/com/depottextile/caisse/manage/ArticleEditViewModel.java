@@ -9,6 +9,7 @@ import com.depottextile.caisse.api.Product;
 import com.depottextile.caisse.api.ProductEdit;
 import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.StockCorrection;
+import com.depottextile.caisse.api.Variant;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.money.Money;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 import javafx.beans.property.BooleanProperty;
 import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
@@ -96,6 +98,19 @@ public class ArticleEditViewModel {
         NewVariant variant = new NewVariant(orNothing(typed.size()), orNothing(typed.colour()),
                 orNothing(typed.barcode()));
         work(() -> api.addVariant(session, product.id(), variant), Texts.get("manage.variant.added"));
+    }
+
+    public void changeVariant(Product product, Variant typed) {
+        List<UUID> onSale = product.variants().stream().filter(Variant::active).map(Variant::id)
+                .collect(Collectors.toList());
+        boolean stopsTheLastOne = !typed.active() && product.active() && onSale.equals(List.of(typed.id()));
+        if (stopsTheLastOne) {
+            refuse(Texts.get("manage.variant.last-one"));
+            return;
+        }
+        Variant variant = new Variant(typed.id(), typed.sku(), orNothing(typed.size()), orNothing(typed.colour()),
+                orNothing(typed.barcode()), typed.active());
+        work(() -> api.updateVariant(session, product.id(), variant), Texts.get("manage.variant.saved"));
     }
 
     public void correct(VariantRow row, String counted, String reason) {

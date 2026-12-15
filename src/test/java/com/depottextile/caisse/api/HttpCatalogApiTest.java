@@ -243,6 +243,18 @@ class HttpCatalogApiTest {
                 + "/variants Bearer jeton-secret {\"size\":\"L\",\"barcode\":\"614\"}");
     }
 
+    @Test
+    void aVariantIsReplacedOnItsOwnAddressWithEveryFieldEvenTheEmptyOnes() {
+        answer = "{\"id\": \"" + JEAN + "\", \"sku\": \"RB-L\", \"size\": \"L\", \"colour\": null,"
+                + " \"barcode\": null, \"active\": false}";
+
+        Variant saved = api().updateVariant(SESSION, ROBE, new Variant(JEAN, "not sent", "L", null, null, false));
+
+        assertThat(saved).isEqualTo(new Variant(JEAN, "RB-L", "L", null, null, false));
+        assertThat(received).containsExactly("PUT /api/products/" + ROBE + "/variants/" + JEAN
+                + " Bearer jeton-secret {\"size\":\"L\",\"colour\":null,\"barcode\":null,\"active\":false}");
+    }
+
     private HttpCatalogApi api() {
         return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

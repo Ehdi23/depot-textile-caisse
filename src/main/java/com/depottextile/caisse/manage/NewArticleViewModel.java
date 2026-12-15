@@ -11,7 +11,6 @@ import com.depottextile.caisse.api.Session;
 import com.depottextile.caisse.api.StockCorrection;
 import com.depottextile.caisse.api.Variant;
 import com.depottextile.caisse.i18n.Texts;
-import java.security.SecureRandom;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,15 +30,12 @@ public class NewArticleViewModel {
 
     public static final Named NONE = ArticleForm.NONE;
 
-    private static final int DIGITS = 10;
-
     private final ArticleForm form = new ArticleForm();
     private final StringProperty reference = new SimpleStringProperty("");
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
     private final StringProperty message = new SimpleStringProperty("");
     private final StringProperty notice = new SimpleStringProperty("");
     private final VariantDrafts drafts = new VariantDrafts();
-    private final SecureRandom random = new SecureRandom();
     private final CatalogApi api;
     private final Session session;
     private final UUID storeId;
@@ -140,7 +136,7 @@ public class NewArticleViewModel {
     }
 
     public void fillMissingCodes() {
-        drafts.fillMissingCodes(() -> HouseBarcode.next(() -> random.nextInt(DIGITS)));
+        drafts.fillMissingCodes(HouseBarcode::drawn);
     }
 
     public void create() {

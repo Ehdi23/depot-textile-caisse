@@ -70,4 +70,9 @@ public class UnusedCatalogApi implements CatalogApi {
     public Variant addVariant(Session session, UUID productId, NewVariant variant) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Variant updateVariant(Session session, UUID productId, Variant variant) {
+        throw new UnsupportedOperationException();
+    }
 }

@@ -4,6 +4,7 @@ import com.depottextile.caisse.api.Named;
 import com.depottextile.caisse.api.Product;
 import com.depottextile.caisse.api.StockMove;
 import com.depottextile.caisse.i18n.Texts;
+import com.depottextile.caisse.manage.ArticleDialogsView.Chosen;
 import com.depottextile.caisse.manage.ArticleRow.StockLevel;
 import com.depottextile.caisse.money.Margin;
 import com.depottextile.caisse.money.Money;
@@ -11,6 +12,7 @@ import com.depottextile.caisse.ui.FormView;
 import com.depottextile.caisse.ui.OverlayView;
 import com.depottextile.caisse.ui.ShellView;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
@@ -34,6 +36,7 @@ public class ArticleView extends VBox {
     private static final double QUARTER = 25;
     private static final double NARROW = 90;
     private static final double MEDIUM = 130;
+    private static final double ACTIONS = 170;
     private static final double MOVES_HEIGHT = 150;
 
     private final ArticleViewModel model;
@@ -168,7 +171,7 @@ public class ArticleView extends VBox {
         table.getColumns().add(stock);
         table.getColumns().add(fixed(drawn("manage.variant.state", row -> row.variant().active()
                 ? pill("manage.variant.active", "pill-ok") : pill("manage.variant.stopped", "pill-off")), NARROW));
-        table.getColumns().add(fixed(drawn("manage.nothing", this::actionsOn), NARROW));
+        table.getColumns().add(fixed(drawn("manage.nothing", this::actionsOn), ACTIONS));
         table.getColumns().get(table.getColumns().size() - 1).setText("");
         model.selectedProperty().addListener((property, before, now) -> table.getSelectionModel().select(now));
         table.getSelectionModel().selectedItemProperty().addListener((property, before, now) -> {
@@ -180,11 +183,20 @@ public class ArticleView extends VBox {
     }
 
     private Node actionsOn(VariantRow row) {
-        Button stock = new Button(Texts.get("manage.stock.correct"));
-        stock.getStyleClass().add("small");
-        stock.setFocusTraversable(false);
-        stock.setOnAction(event -> overlay.open(ArticleDialogsView.correct(edit, row, overlay::close)));
-        return stock;
+        Product product = model.productProperty().get();
+        HBox both = new HBox(SPACING / 2,
+                small("manage.edit", () -> ArticleDialogsView.variant(edit, new Chosen(product, row), overlay::close)),
+                small("manage.stock.correct", () -> ArticleDialogsView.correct(edit, row, overlay::close)));
+        both.setAlignment(Pos.CENTER_RIGHT);
+        return both;
+    }
+
+    private Button small(String key, Supplier<Node> dialog) {
+        Button button = new Button(Texts.get(key));
+        button.getStyleClass().add("small");
+        button.setFocusTraversable(false);
+        button.setOnAction(event -> overlay.open(dialog.get()));
+        return button;
     }
 
     private static Node barcode(VariantRow row) {
