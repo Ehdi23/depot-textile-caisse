@@ -2,18 +2,17 @@ package com.depottextile.caisse.manage;
 
 import com.depottextile.caisse.api.Named;
 import com.depottextile.caisse.api.Product;
-import com.depottextile.caisse.api.StockMove;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.manage.ArticleDialogsView.Chosen;
 import com.depottextile.caisse.manage.ArticleRow.StockLevel;
 import com.depottextile.caisse.money.Margin;
 import com.depottextile.caisse.money.Money;
+import com.depottextile.caisse.ui.DialogView;
 import com.depottextile.caisse.ui.FormView;
 import com.depottextile.caisse.ui.OverlayView;
 import com.depottextile.caisse.ui.ShellView;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -36,21 +35,25 @@ public class ArticleView extends VBox {
     private static final double QUARTER = 25;
     private static final double NARROW = 90;
     private static final double MEDIUM = 130;
+    private static final double LABELS_WIDTH = 620;
     private static final double ACTIONS = 170;
-    private static final double MOVES_HEIGHT = 150;
 
     private final ArticleViewModel model;
     private final ArticleEditViewModel edit;
+    private final LabelsViewModel labels;
+    private final ShellView shell;
     private final OverlayView overlay;
     private final Button back = new Button(Texts.get("manage.article.back"));
     private final GridPane facts = new GridPane();
     private final Label name = FormView.title("manage.article.loading");
     private final Label state = new Label();
 
-    public ArticleView(ArticleViewModel model, ArticleEditViewModel edit, ShellView shell) {
+    public ArticleView(ArticleSheet sheet, ShellView shell) {
         super(SPACING);
-        this.model = model;
-        this.edit = edit;
+        this.model = sheet.article();
+        this.edit = sheet.edit();
+        this.labels = sheet.labels();
+        this.shell = shell;
         this.overlay = shell.overlay();
         back.getStyleClass().add("link");
         back.setFocusTraversable(false);
@@ -62,23 +65,36 @@ public class ArticleView extends VBox {
         }
         Node variants = variants();
         VBox.setVgrow(variants, Priority.ALWAYS);
-        getChildren().addAll(back, heading(), facts, variantsHeading(), variants, movesTitle(), moves());
+        getChildren().addAll(back, heading(), facts, variantsHeading(), variants, new ArticleMovesView(model));
+        listen();
+        show(model.productProperty().get());
+    }
+
+    private void listen() {
         edit.whenDone(this::changed);
         shell.toasts().refusalsOf(edit.messageProperty());
         shell.toasts().noticesOf(edit.noticeProperty());
+        shell.toasts().refusalsOf(model.messageProperty());
         model.productProperty().addListener((property, before, now) -> show(now));
         model.totalProperty().addListener((property, before, now) -> show(model.productProperty().get()));
-        show(model.productProperty().get());
-        shell.toasts().refusalsOf(model.messageProperty());
     }
 
     private HBox heading() {
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox heading = new HBox(SPACING, name, state, gap,
+        HBox heading = new HBox(SPACING, name, state, gap, action("manage.labels", this::labelsOf),
                 action("manage.edit", product -> ArticleDialogsView.edit(edit, product, overlay::close)));
         heading.setAlignment(Pos.CENTER_LEFT);
         return heading;
+    }
+
+    private Node labelsOf(Product product) {
+        labels.load(product.id());
+        LabelsView sheet = new LabelsView(labels, shell);
+        DialogView dialog = new DialogView("manage.labels.title", sheet).cancel("dialog.done", overlay::close)
+                .confirm("manage.labels.print", sheet::print);
+        dialog.setMaxWidth(LABELS_WIDTH);
+        return dialog;
     }
 
     private HBox variantsHeading() {
@@ -148,16 +164,6 @@ public class ArticleView extends VBox {
         return section;
     }
 
-    private Label movesTitle() {
-        Label title = new Label();
-        title.getStyleClass().add("strong");
-        title.textProperty().bind(Bindings.createStringBinding(() -> {
-            VariantRow chosen = model.selectedProperty().get();
-            return Texts.get("manage.article.moves", chosen == null ? Texts.get("manage.nothing") : chosen.name());
-        }, model.selectedProperty()));
-        return title;
-    }
-
     private Node variants() {
         TableView<VariantRow> table = new TableView<>(model.getVariants());
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
@@ -221,32 +227,11 @@ public class ArticleView extends VBox {
         return both;
     }
 
-    private Node moves() {
-        TableView<StockMove> table = new TableView<>(model.getMoves());
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
-        table.setPlaceholder(FormView.soft("manage.article.moves.none"));
-        table.setFocusTraversable(false);
-        table.setMinHeight(MOVES_HEIGHT);
-        table.setPrefHeight(MOVES_HEIGHT);
-        table.setMaxHeight(MOVES_HEIGHT);
-        table.getColumns().add(fixed(text("manage.move.when", ArticleViewModel::when), MEDIUM));
-        table.getColumns().add(fixed(text("manage.move.kind", ArticleViewModel::kind), MEDIUM));
-        table.getColumns().add(numeric(text("manage.move.quantity", ArticleViewModel::signed)));
-        table.getColumns().add(numeric(text("manage.move.after", move -> String.valueOf(move.quantityAfter()))));
-        table.getColumns().add(text("manage.move.reason", move -> orNothing(move.reason())));
-        return table;
-    }
-
-    private static String orNothing(String text) {
+    static String orNothing(String text) {
         return text == null ? Texts.get("manage.nothing") : text;
     }
 
-    private static <T> TableColumn<T, String> numeric(TableColumn<T, String> column) {
-        column.getStyleClass().add("numeric");
-        return fixed(column, NARROW);
-    }
-
-    private static <T> TableColumn<T, String> text(String key, Function<T, String> text) {
+    static <T> TableColumn<T, String> text(String key, Function<T, String> text) {
         TableColumn<T, String> column = new TableColumn<>(Texts.get(key));
         column.setCellValueFactory(cell -> new ReadOnlyStringWrapper(text.apply(cell.getValue())));
         column.setSortable(false);
@@ -254,7 +239,7 @@ public class ArticleView extends VBox {
         return column;
     }
 
-    private static <T> TableColumn<T, String> fixed(TableColumn<T, String> column, double width) {
+    static <T> TableColumn<T, String> fixed(TableColumn<T, String> column, double width) {
         column.setMinWidth(width);
         column.setMaxWidth(width);
         return column;

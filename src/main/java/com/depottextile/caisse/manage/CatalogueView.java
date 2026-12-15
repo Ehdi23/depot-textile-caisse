@@ -15,7 +15,7 @@ public class CatalogueView extends StackPane {
     public CatalogueView(ArticlesViewModel articles, ArticleSheet opened, ShellView shell) {
         ArticleViewModel article = opened.article();
         list = new ArticlesView(articles, shell);
-        sheet = new ArticleView(article, opened.edit(), shell);
+        sheet = new ArticleView(opened, shell);
         list.onOpen(productId -> {
             article.open(productId);
             AnimatedView.show(this, sheet);

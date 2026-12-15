@@ -136,6 +136,11 @@ public class HttpCatalogApi implements CatalogApi {
     }
 
     @Override
+    public List<ShelfLabel> labels(Session session, UUID productId) {
+        return List.of(wire.read(wire.get(session, PRODUCTS + "/" + productId + "/labels"), ShelfLabel[].class));
+    }
+
+    @Override
     public void correctStock(Session session, StockCorrection correction) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("variantId", correction.variantId());

@@ -34,4 +34,6 @@ public interface CatalogApi {
     Variant addVariant(Session session, UUID productId, NewVariant variant);
 
     Variant updateVariant(Session session, UUID productId, Variant variant);
+
+    List<ShelfLabel> labels(Session session, UUID productId);
 }
