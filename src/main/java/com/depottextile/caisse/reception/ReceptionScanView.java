@@ -32,7 +32,6 @@ public class ReceptionScanView extends VBox {
     private static final double REMOVE_WIDTH = 52;
 
     private final ReceptionScanViewModel model;
-    private final Button back = new Button(Texts.get("reception.back"));
     private final Button sort = new Button(Texts.get("reception.to-sort"));
     private final TextField scan = new TextField();
     private UUID toFlash;
@@ -40,8 +39,6 @@ public class ReceptionScanView extends VBox {
     public ReceptionScanView(ReceptionScanViewModel model, ShellView shell) {
         super(SPACING);
         this.model = model;
-        back.getStyleClass().add("link");
-        back.setFocusTraversable(false);
         Label title = FormView.title("reception.scan.title");
         title.textProperty().bind(model.titleProperty());
         scan.getStyleClass().add("scan-field");
@@ -53,7 +50,7 @@ public class ReceptionScanView extends VBox {
         summary.textProperty().bind(model.summaryProperty());
         Node table = table();
         VBox.setVgrow(table, Priority.ALWAYS);
-        getChildren().addAll(back, heading(title), context(), scan, table, summary);
+        getChildren().addAll(heading(title), context(), scan, table, summary);
         model.flashedProperty().addListener((property, before, now) -> toFlash = now);
         model.busyProperty().addListener((property, was, busy) -> focusScanWhenFree(busy));
         shell.toasts().refusalsOf(model.messageProperty());
@@ -70,10 +67,6 @@ public class ReceptionScanView extends VBox {
 
     public void onSort(Runnable action) {
         sort.setOnAction(event -> action.run());
-    }
-
-    public void onBack(Runnable action) {
-        back.setOnAction(event -> action.run());
     }
 
     public void focusScan() {

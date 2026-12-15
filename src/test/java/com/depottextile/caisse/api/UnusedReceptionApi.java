@@ -45,4 +45,9 @@ public class UnusedReceptionApi implements ReceptionApi {
     public Reception validate(Session session, UUID receptionId) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Reception setInvoice(Session session, UUID receptionId, List<InvoiceLine> lines) {
+        throw new UnsupportedOperationException();
+    }
 }

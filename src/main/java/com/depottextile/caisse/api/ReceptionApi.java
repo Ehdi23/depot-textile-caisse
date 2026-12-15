@@ -20,4 +20,6 @@ public interface ReceptionApi {
     Reception sort(Session session, LineRef line, Sorting sorting);
 
     Reception validate(Session session, UUID receptionId);
+
+    Reception setInvoice(Session session, UUID receptionId, List<InvoiceLine> lines);
 }

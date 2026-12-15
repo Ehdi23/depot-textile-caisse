@@ -35,18 +35,15 @@ public class ReceptionSortView extends VBox {
     private final ReceptionSortViewModel model;
     private final LineSortViewModel sorting;
     private final OverlayView overlay;
-    private final Button back = new Button(Texts.get("sort.back"));
 
     public ReceptionSortView(ReceptionSortViewModel model, LineSortViewModel sorting, ShellView shell) {
         super(SPACING);
         this.model = model;
         this.sorting = sorting;
         this.overlay = shell.overlay();
-        back.getStyleClass().add("link");
-        back.setFocusTraversable(false);
         Node table = table();
         VBox.setVgrow(table, Priority.ALWAYS);
-        getChildren().addAll(back, heading(), facts(), filters(), table);
+        getChildren().addAll(heading(), facts(), filters(), table);
         sorting.whenSaved(reception -> {
             overlay.close();
             model.show(reception);
@@ -69,10 +66,6 @@ public class ReceptionSortView extends VBox {
         HBox heading = new HBox(SPACING, title, gap, validate);
         heading.setAlignment(Pos.CENTER_LEFT);
         return heading;
-    }
-
-    public void onBack(Runnable action) {
-        back.setOnAction(event -> action.run());
     }
 
     private HBox facts() {

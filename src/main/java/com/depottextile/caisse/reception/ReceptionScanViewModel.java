@@ -17,11 +17,9 @@ import com.depottextile.caisse.manage.WholeNumber;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
@@ -50,10 +48,9 @@ public class ReceptionScanViewModel {
     private final BooleanProperty busy = new SimpleBooleanProperty(false);
     private final StringProperty message = new SimpleStringProperty("");
     private final StringProperty notice = new SimpleStringProperty("");
-    private final Map<String, Named> known = new ConcurrentHashMap<>();
     private final Deque<Waiting> waiting = new ArrayDeque<>();
     private final ReceptionApi api;
-    private final CatalogApi catalog;
+    private final KnownNames names;
     private final Session session;
     private final Executor background;
     private final Executor screen;
@@ -62,7 +59,8 @@ public class ReceptionScanViewModel {
     public ReceptionScanViewModel(ReceptionApi api, CatalogApi catalog, Session session, Executor background,
             Executor screen) {
         this.api = api;
-        this.catalog = catalog;
+        this.names = new KnownNames(catalog, session);
+        names.whenCreated((kind, created) -> screen.execute(() -> noted(kind, created)));
         this.session = session;
         this.background = background;
         this.screen = screen;
@@ -135,10 +133,8 @@ public class ReceptionScanViewModel {
     private void read() {
         try {
             Reception found = api.reception(session, receptionId);
-            List<Named> foundBrands = catalog.names(session, NameKind.BRAND);
-            List<Named> foundCategories = catalog.names(session, NameKind.CATEGORY);
-            foundBrands.forEach(named -> known.put(key(NameKind.BRAND, named.name()), named));
-            foundCategories.forEach(named -> known.put(key(NameKind.CATEGORY, named.name()), named));
+            List<Named> foundBrands = names.read(NameKind.BRAND);
+            List<Named> foundCategories = names.read(NameKind.CATEGORY);
             screen.execute(() -> {
                 brands.setAll(foundBrands.stream().map(Named::name).collect(Collectors.toList()));
                 categories.setAll(foundCategories.stream().map(Named::name).collect(Collectors.toList()));
@@ -200,8 +196,8 @@ public class ReceptionScanViewModel {
 
     private void send(Waiting carton) {
         try {
-            UUID brandId = idOf(NameKind.BRAND, carton.brand());
-            UUID categoryId = carton.category().isEmpty() ? null : idOf(NameKind.CATEGORY, carton.category());
+            UUID brandId = names.idOf(NameKind.BRAND, carton.brand());
+            UUID categoryId = names.idOrNothing(NameKind.CATEGORY, carton.category());
             CartonScan asked = new CartonScan(carton.requestId(), carton.code(), brandId, categoryId,
                     carton.pieces());
             Reception now = OnceMore.ifLost(() -> api.scan(session, receptionId, asked));
@@ -211,25 +207,10 @@ public class ReceptionScanViewModel {
         }
     }
 
-    private UUID idOf(NameKind kind, String name) {
-        Named found = known.get(key(kind, name));
-        if (found == null) {
-            Named created = catalog.addName(session, kind, name);
-            known.put(key(kind, name), created);
-            screen.execute(() -> noted(kind, created));
-            return created.id();
-        }
-        return found.id();
-    }
-
     private void noted(NameKind kind, Named created) {
         (kind == NameKind.BRAND ? brands : categories).add(created.name());
         notice.set("");
         notice.set(Texts.get("reception.name-created", created.name()));
-    }
-
-    private static String key(NameKind kind, String name) {
-        return kind + ":" + name.toLowerCase(Locale.ROOT);
     }
 
     private void change(Supplier<Reception> call) {
