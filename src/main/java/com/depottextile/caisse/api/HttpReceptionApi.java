@@ -60,6 +60,21 @@ public class HttpReceptionApi implements ReceptionApi {
         return wire.read(wire.delete(session, pathOf(line)), Reception.class);
     }
 
+    @Override
+    public Reception sort(Session session, LineRef line, Sorting sorting) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("categoryId", sorting.categoryId());
+        body.put("countedQuantity", sorting.countedQuantity());
+        body.put("parts", sorting.parts());
+        return wire.read(wire.put(session, pathOf(line) + "/sorting", body), Reception.class);
+    }
+
+    @Override
+    public Reception validate(Session session, UUID receptionId) {
+        return wire.read(wire.post(session, RECEPTIONS + "/" + receptionId + "/validation", Map.of()),
+                Reception.class);
+    }
+
     private static String pathOf(LineRef line) {
         return RECEPTIONS + "/" + line.receptionId() + "/lines/" + line.lineId();
     }

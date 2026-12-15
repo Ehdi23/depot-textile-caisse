@@ -33,6 +33,7 @@ public class ReceptionScanView extends VBox {
 
     private final ReceptionScanViewModel model;
     private final Button back = new Button(Texts.get("reception.back"));
+    private final Button sort = new Button(Texts.get("reception.to-sort"));
     private final TextField scan = new TextField();
     private UUID toFlash;
 
@@ -52,11 +53,23 @@ public class ReceptionScanView extends VBox {
         summary.textProperty().bind(model.summaryProperty());
         Node table = table();
         VBox.setVgrow(table, Priority.ALWAYS);
-        getChildren().addAll(back, title, context(), scan, table, summary);
+        getChildren().addAll(back, heading(title), context(), scan, table, summary);
         model.flashedProperty().addListener((property, before, now) -> toFlash = now);
         model.busyProperty().addListener((property, was, busy) -> focusScanWhenFree(busy));
         shell.toasts().refusalsOf(model.messageProperty());
         shell.toasts().noticesOf(model.noticeProperty());
+    }
+
+    private HBox heading(Label title) {
+        sort.getStyleClass().add("primary");
+        sort.setFocusTraversable(false);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        return new HBox(SPACING, title, gap, sort);
+    }
+
+    public void onSort(Runnable action) {
+        sort.setOnAction(event -> action.run());
     }
 
     public void onBack(Runnable action) {

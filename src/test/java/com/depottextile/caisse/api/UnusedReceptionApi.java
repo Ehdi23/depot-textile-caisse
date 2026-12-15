@@ -35,4 +35,14 @@ public class UnusedReceptionApi implements ReceptionApi {
     public Reception removeLine(Session session, LineRef line) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Reception sort(Session session, LineRef line, Sorting sorting) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public Reception validate(Session session, UUID receptionId) {
+        throw new UnsupportedOperationException();
+    }
 }

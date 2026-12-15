@@ -26,7 +26,9 @@ import com.depottextile.caisse.manage.NamesView;
 import com.depottextile.caisse.manage.NamesViewModel;
 import com.depottextile.caisse.manage.NewArticleViewModel;
 import com.depottextile.caisse.manage.SplitViewModel;
+import com.depottextile.caisse.reception.LineSortViewModel;
 import com.depottextile.caisse.reception.ReceptionScanViewModel;
+import com.depottextile.caisse.reception.ReceptionSortViewModel;
 import com.depottextile.caisse.reception.ReceptionView;
 import com.depottextile.caisse.reception.ReceptionsViewModel;
 import com.depottextile.caisse.register.RegisterView;
@@ -154,8 +156,10 @@ public class App extends Application {
         ReceptionsViewModel list = new ReceptionsViewModel(receptions, session, storeId, background,
                 Platform::runLater);
         list.load();
-        return new ReceptionView(list, new ReceptionScanViewModel(receptions, catalog, session, background,
-                Platform::runLater), shell);
+        return new ReceptionView(new ReceptionView.Models(list,
+                new ReceptionScanViewModel(receptions, catalog, session, background, Platform::runLater),
+                new ReceptionSortViewModel(receptions, session, background, Platform::runLater),
+                new LineSortViewModel(receptions, catalog, session, background, Platform::runLater)), shell);
     }
 
     private Node catalogue(ArticlesViewModel articles, ArticleSheet sheet, Supplier<NewArticleViewModel> drafts) {
