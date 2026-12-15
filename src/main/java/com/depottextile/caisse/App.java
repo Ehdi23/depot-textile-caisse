@@ -12,8 +12,9 @@ import com.depottextile.caisse.held.HeldSalesViewModel;
 import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.login.LoginView;
 import com.depottextile.caisse.login.LoginViewModel;
-import com.depottextile.caisse.manage.ArticlesView;
+import com.depottextile.caisse.manage.ArticleViewModel;
 import com.depottextile.caisse.manage.ArticlesViewModel;
+import com.depottextile.caisse.manage.CatalogueView;
 import com.depottextile.caisse.manage.ManagementView;
 import com.depottextile.caisse.register.RegisterView;
 import com.depottextile.caisse.register.RegisterViewModel;
@@ -118,8 +119,9 @@ public class App extends Application {
     private Node management(Session session, UUID storeId) {
         ArticlesViewModel articles = new ArticlesViewModel(catalog, session, storeId, background,
                 Platform::runLater);
+        ArticleViewModel article = new ArticleViewModel(catalog, session, storeId, background, Platform::runLater);
         articles.load();
-        return new ManagementView().with("manage.articles", () -> new ArticlesView(articles, shell));
+        return new ManagementView().with("manage.articles", () -> new CatalogueView(articles, article, shell));
     }
 
     private Node openRegister(RegisterViewModel model, Session session) {

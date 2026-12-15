@@ -287,3 +287,15 @@
 .combo-box .list-cell { -fx-text-fill: -c-ink; -fx-padding: 7 10 7 10; }
 .check-box { -fx-text-fill: -c-ink; }
 .combo-box > .list-cell { -fx-background-color: transparent; }
+.button.link {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: -c-accent;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+.facts { -fx-padding: 12 16 12 16; -fx-hgap: 18; -fx-vgap: 10; }
+.fact { -fx-font-size: 15px; -fx-font-weight: bold; }
+.mono { -fx-font-family: "Consolas", "Menlo", monospace; -fx-font-size: 13px; }
+.table-row-cell.clickable:filled { -fx-cursor: hand; }
+.table-row-cell.clickable:filled:hover { -fx-background-color: -c-accent-soft; }
