@@ -2,9 +2,11 @@ package com.depottextile.caisse.reception;
 
 import com.depottextile.caisse.api.ApiException;
 import com.depottextile.caisse.api.CatalogApi;
+import com.depottextile.caisse.api.InvoiceFile;
 import com.depottextile.caisse.api.InvoiceLine;
 import com.depottextile.caisse.api.NameKind;
 import com.depottextile.caisse.api.Named;
+import com.depottextile.caisse.api.ReadLine;
 import com.depottextile.caisse.api.Reception;
 import com.depottextile.caisse.api.ReceptionApi;
 import com.depottextile.caisse.api.ReceptionLine;
@@ -13,6 +15,7 @@ import com.depottextile.caisse.i18n.Texts;
 import com.depottextile.caisse.money.Money;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Executor;
@@ -106,6 +109,30 @@ public class InvoiceViewModel {
         } catch (ApiException refusal) {
             screen.execute(() -> refuse(refusal.getMessage()));
         }
+    }
+
+    public void propose(InvoiceFile file) {
+        if (file.wasRead() && !file.lines().isEmpty()) {
+            rows.clear();
+            file.lines().forEach(this::propose);
+        }
+    }
+
+    private void propose(ReadLine line) {
+        addRow();
+        InvoiceRow row = rows.get(rows.size() - 1);
+        String label = line.label() == null ? "" : line.label();
+        row.labelProperty().set(label);
+        row.brandProperty().set(brands.stream()
+                .filter(known -> label.toLowerCase(Locale.ROOT).contains(known.toLowerCase(Locale.ROOT)))
+                .findFirst().orElse(""));
+        row.quantityProperty().set(line.quantity() == null ? "" : String.valueOf(line.quantity()));
+        row.priceProperty().set(line.purchasePrice() == null ? "" : Money.typed(line.purchasePrice()));
+        row.doubtfulProperty().set(line.doubtful());
+    }
+
+    public void confirm(InvoiceRow row) {
+        row.doubtfulProperty().set(false);
     }
 
     public void addRow() {

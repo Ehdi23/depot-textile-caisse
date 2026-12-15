@@ -343,3 +343,6 @@
     -fx-padding: 3 12 3 12;
 }
 .filter-chip:selected { -fx-background-color: -c-accent; -fx-border-color: -c-accent; -fx-text-fill: white; }
+.invoice-line { -fx-background-radius: 10; -fx-padding: 2 4 2 4; }
+.invoice-line:doubt { -fx-background-color: -c-warn-soft; }
+.image-view.clickable { -fx-cursor: hand; }

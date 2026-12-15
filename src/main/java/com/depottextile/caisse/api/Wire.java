@@ -12,15 +12,22 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 public class Wire {
 
     private static final Duration PATIENCE = Duration.ofSeconds(10);
     private static final int SUCCESS = 200;
     private static final int REDIRECTION = 300;
+    private static final int UNREADABLE_FILE = 400;
+    private static final Duration UPLOAD_PATIENCE = Duration.ofMinutes(3);
 
     private final URI server;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(PATIENCE).build();
@@ -59,6 +66,27 @@ public class Wire {
         return send(as(session, request(path).DELETE()));
     }
 
+    String upload(Session session, String path, Path file) {
+        String boundary = "depot-" + UUID.randomUUID();
+        try {
+            byte[] head = ("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"invoice\""
+                    + "\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8);
+            byte[] tail = ("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8);
+            HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).timeout(UPLOAD_PATIENCE)
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArrays(List.of(head, Files.readAllBytes(file), tail)));
+            return send(as(session, request));
+        } catch (IOException unreadable) {
+            throw new ApiException(UNREADABLE_FILE, Texts.get("error.file.unreadable"));
+        }
+    }
+
+    byte[] bytes(Session session, String path) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(server + path)).timeout(PATIENCE).GET();
+        return answer(as(session, request), HttpResponse.BodyHandlers.ofByteArray(),
+                refused -> new String(refused, StandardCharsets.UTF_8));
+    }
+
     <T> T read(String body, Class<T> type) {
         try {
             return json.readValue(body, type);
@@ -93,12 +121,15 @@ public class Wire {
     }
 
     private String send(HttpRequest.Builder request) {
+        return answer(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8), refused -> refused);
+    }
+
+    private <T> T answer(HttpRequest.Builder request, HttpResponse.BodyHandler<T> reader, Function<T, String> text) {
         try {
-            HttpResponse<String> answer = http.send(request.build(),
-                    HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<T> answer = http.send(request.build(), reader);
             reachability.accept(true);
             if (answer.statusCode() < SUCCESS || answer.statusCode() >= REDIRECTION) {
-                throw new ApiException(answer.statusCode(), refusalOf(answer.body()));
+                throw new ApiException(answer.statusCode(), refusalOf(text.apply(answer.body())));
             }
             return answer.body();
         } catch (IOException unreachable) {

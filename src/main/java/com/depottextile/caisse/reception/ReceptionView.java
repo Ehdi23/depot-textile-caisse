@@ -26,27 +26,37 @@ public class ReceptionView extends StackPane {
     private final ToggleButton toScan;
     private final ToggleButton toSort;
     private ToggleButton first;
+    private Consumer<Boolean> scanning = onScreen -> { };
     private UUID current;
 
-    public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, ReceptionScanViewModel scan,
+    public record Models(ReceptionsViewModel receptions, InvoiceViewModel invoice, InvoiceFileViewModel file,
+            ReceptionScanViewModel scan,
             ReceptionSortViewModel sort, LineSortViewModel line) {
+
+        public Models {
+            file.whenRead(invoice::propose);
+        }
+
+        void openInvoice(UUID receptionId) {
+            invoice.open(receptionId);
+            file.open(receptionId);
+        }
     }
 
     public ReceptionView(Models models, ShellView shell) {
         this.cartons = new ReceptionScanView(models.scan(), shell);
-        InvoiceView invoice = new InvoiceView(models.invoice(), shell);
-        toInvoice = chip("reception.step.invoice", () -> show(invoice, models.invoice()::open));
+        InvoiceView invoice = new InvoiceView(models.invoice(), models.file(), shell);
+        toInvoice = chip("reception.step.invoice", () -> show(invoice, models::openInvoice));
         toScan = chip("reception.step.scan", () -> show(cartons, models.scan()::open));
         ReceptionSortView sorting = new ReceptionSortView(models.sort(), models.line(), shell);
         toSort = chip("reception.step.sort", () -> show(sorting, models.sort()::open));
         first = toInvoice;
-        Button back = new Button(Texts.get("reception.back"));
-        back.getStyleClass().add("link");
-        back.setFocusTraversable(false);
+        Button back = link();
         VBox.setVgrow(step, Priority.ALWAYS);
         VBox opened = new VBox(SPACING + SPACING / 2, new HBox(SPACING, back, toInvoice, toScan, toSort), step);
         ReceptionsView list = new ReceptionsView(models.receptions(), shell);
         Runnable backToTheList = () -> {
+            scanning.accept(false);
             models.receptions().load();
             AnimatedView.show(this, list);
         };
@@ -55,7 +65,25 @@ public class ReceptionView extends StackPane {
         models.invoice().whenValidated(reception -> toScan.fire());
         cartons.onSort(toSort::fire);
         models.sort().whenValidated(backToTheList);
+        sceneProperty().addListener((property, before, now) -> leftIf(now == null));
         getChildren().add(list);
+    }
+
+    private static Button link() {
+        Button back = new Button(Texts.get("reception.back"));
+        back.getStyleClass().add("link");
+        back.setFocusTraversable(false);
+        return back;
+    }
+
+    public void whenScanning(Consumer<Boolean> action) {
+        scanning = action;
+    }
+
+    private void leftIf(boolean left) {
+        if (left) {
+            scanning.accept(false);
+        }
     }
 
     public ReceptionView scanOnly() {
@@ -77,6 +105,7 @@ public class ReceptionView extends StackPane {
     private void show(Node screen, Consumer<UUID> load) {
         load.accept(current);
         AnimatedView.show(step, screen);
+        scanning.accept(screen == cartons);
         if (screen == cartons) {
             cartons.focusScan();
         }

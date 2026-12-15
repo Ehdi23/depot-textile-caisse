@@ -1,6 +1,7 @@
 package com.depottextile.caisse.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.depottextile.caisse.api.ReceptionLine.Quantities;
 import com.sun.net.httpserver.HttpServer;
@@ -9,6 +10,8 @@ import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class HttpReceptionApiTest {
 
@@ -39,7 +43,10 @@ class HttpReceptionApiTest {
 
     private final List<String> received = new ArrayList<>();
     private HttpServer server;
+    private final List<String> types = new ArrayList<>();
     private String answer = DRAFT;
+    private byte[] raw;
+    private int status = 200;
 
     @BeforeEach
     void startAServerThatAnswersWhatTheTestDecides() throws IOException {
@@ -48,8 +55,9 @@ class HttpReceptionApiTest {
             String sent = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             received.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " "
                     + exchange.getRequestHeaders().getFirst("Authorization") + (sent.isEmpty() ? "" : " " + sent));
-            byte[] body = answer.getBytes(StandardCharsets.UTF_8);
-            exchange.sendResponseHeaders(200, body.length);
+            types.add(String.valueOf(exchange.getRequestHeaders().getFirst("Content-Type")));
+            byte[] body = raw != null ? raw : answer.getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, body.length);
             exchange.getResponseBody().write(body);
             exchange.close();
         });
@@ -172,6 +180,81 @@ class HttpReceptionApiTest {
         assertThat(received).containsExactly("PUT /api/receptions/" + RECEPTION
                 + "/invoice Bearer jeton-secret {\"lines\":[{\"label\":\"T-SHIRTS ZARA\",\"brandId\":\"" + BRAND
                 + "\",\"categoryId\":null,\"quantity\":48,\"purchasePrice\":850.00}]}");
+    }
+
+    @Test
+    void theInvoiceFileIsSentAsAFormPartAndItsReadingComesBack(@TempDir Path folder) throws IOException {
+        Path file = Files.write(folder.resolve("facture.pdf"), "%PDF-1.4 facture".getBytes(StandardCharsets.UTF_8));
+        answer = "{\"contentType\": \"application/pdf\", \"size\": 16, \"pages\": 2, \"reading\": \"DONE\","
+                + " \"lines\": [{\"label\": \"T-SHIRTS\", \"quantity\": 48, \"purchasePrice\": 850.00,"
+                + " \"doubtful\": false}, {\"label\": \"JEANS\", \"quantity\": null, \"purchasePrice\": null,"
+                + " \"doubtful\": true}]}";
+
+        InvoiceFile read = api().uploadInvoice(SESSION, RECEPTION, file);
+
+        assertThat(read).isEqualTo(new InvoiceFile("application/pdf", 16, 2, "DONE", List.of(
+                new ReadLine("T-SHIRTS", 48, new BigDecimal("850.00"), false),
+                new ReadLine("JEANS", null, null, true))));
+        assertThat(read.wasRead()).isTrue();
+        assertThat(read.hasNoReader()).isFalse();
+        assertThat(received).hasSize(1);
+        assertThat(received.get(0))
+                .startsWith("POST /api/receptions/" + RECEPTION + "/invoice-file Bearer jeton-secret --depot-")
+                .contains("Content-Disposition: form-data; name=\"file\"; filename=\"invoice\"\r\n")
+                .contains("\r\n\r\n%PDF-1.4 facture\r\n--depot-").endsWith("--\r\n");
+        String boundary = types.get(0).replace("multipart/form-data; boundary=", "");
+        assertThat(boundary).startsWith("depot-");
+        assertThat(received.get(0)).contains("--" + boundary + "\r\n").endsWith("--" + boundary + "--\r\n");
+    }
+
+    @Test
+    void aFileThatCannotBeReadHereIsSaidWithoutAskingTheServer(@TempDir Path folder) {
+        assertThatThrownBy(() -> api().uploadInvoice(SESSION, RECEPTION, folder.resolve("absente.pdf")))
+                .isInstanceOf(ApiException.class).hasMessage("Ce fichier ne peut pas être lu sur cet ordinateur.");
+        assertThat(received).isEmpty();
+    }
+
+    @Test
+    void theStatesOfTheReadingAreTold() {
+        assertThat(new InvoiceFile("image/png", 1, 1, "UNAVAILABLE", List.of()).hasNoReader()).isTrue();
+        assertThat(new InvoiceFile("image/png", 1, 1, "UNAVAILABLE", List.of()).wasRead()).isFalse();
+        assertThat(new InvoiceFile("image/png", 1, 1, "FAILED", List.of()).hasNoReader()).isFalse();
+    }
+
+    @Test
+    void theInvoiceFileOfAReceptionIsFoundOrSaidAbsent() {
+        answer = "{\"contentType\": \"image/png\", \"size\": 9, \"pages\": 1, \"reading\": \"UNAVAILABLE\","
+                + " \"lines\": []}";
+        assertThat(api().invoiceFile(SESSION, RECEPTION)).hasValue(new InvoiceFile("image/png", 9, 1,
+                "UNAVAILABLE", List.of()));
+
+        status = 404;
+        answer = "{\"detail\": \"Aucune facture déposée.\"}";
+        assertThat(api().invoiceFile(SESSION, RECEPTION)).isEmpty();
+
+        status = 403;
+        answer = "{\"detail\": \"Accès refusé.\"}";
+        assertThatThrownBy(() -> api().invoiceFile(SESSION, RECEPTION)).isInstanceOf(ApiException.class)
+                .hasMessage("Accès refusé.");
+        assertThat(received).containsOnly("GET /api/receptions/" + RECEPTION + "/invoice-file Bearer jeton-secret");
+    }
+
+    @Test
+    void aPageOfTheInvoiceComesBackAsItsPictureByteForByte() {
+        raw = new byte[] {(byte) 0x89, 'P', 'N', 'G', 0, (byte) 0xff, 10};
+
+        assertThat(api().invoicePage(SESSION, RECEPTION, 2)).isEqualTo(raw);
+        assertThat(received).containsExactly("GET /api/receptions/" + RECEPTION
+                + "/invoice-file/pages/2 Bearer jeton-secret");
+    }
+
+    @Test
+    void aPageThatDoesNotExistIsRefusedWithTheWordsOfTheServer() {
+        status = 404;
+        answer = "{\"detail\": \"Cette page n'existe pas.\"}";
+
+        assertThatThrownBy(() -> api().invoicePage(SESSION, RECEPTION, 9)).isInstanceOf(ApiException.class)
+                .hasMessage("Cette page n'existe pas.");
     }
 
     private HttpReceptionApi api() {
