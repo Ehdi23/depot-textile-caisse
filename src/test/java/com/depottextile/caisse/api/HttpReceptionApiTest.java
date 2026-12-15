@@ -131,6 +131,38 @@ class HttpReceptionApiTest {
         assertThat(new Cartons(2, 12).pieces()).isEqualTo(24);
     }
 
+    @Test
+    void theSortingOfALineIsReplacedWithItsCountAndItsParts() {
+        Reception now = api().sort(SESSION, new LineRef(RECEPTION, LINE), new Sorting(BRAND, 22, List.of(
+                new SortedPart(null, "Polo", "M", null, new BigDecimal("850.00"), new BigDecimal("2000.00"), 10),
+                new SortedPart(STORE, null, "XL", "Noir", null, null, 12))));
+
+        assertThat(now.id()).isEqualTo(RECEPTION);
+        assertThat(received).containsExactly("PUT /api/receptions/" + RECEPTION + "/lines/" + LINE
+                + "/sorting Bearer jeton-secret {\"categoryId\":\"" + BRAND + "\",\"countedQuantity\":22,"
+                + "\"parts\":[{\"productId\":null,\"productName\":\"Polo\",\"size\":\"M\",\"colour\":null,"
+                + "\"purchasePrice\":850.00,\"salePrice\":2000.00,\"quantity\":10},{\"productId\":\"" + STORE
+                + "\",\"productName\":null,\"size\":\"XL\",\"colour\":\"Noir\",\"purchasePrice\":null,"
+                + "\"salePrice\":null,\"quantity\":12}]}");
+    }
+
+    @Test
+    void aSortingWithoutCountOrCategorySaysSo() {
+        api().sort(SESSION, new LineRef(RECEPTION, LINE), new Sorting(null, null, List.of()));
+
+        assertThat(received).containsExactly("PUT /api/receptions/" + RECEPTION + "/lines/" + LINE
+                + "/sorting Bearer jeton-secret {\"categoryId\":null,\"countedQuantity\":null,\"parts\":[]}");
+    }
+
+    @Test
+    void aReceptionIsValidatedOnItsOwnAddress() {
+        Reception now = api().validate(SESSION, RECEPTION);
+
+        assertThat(now.id()).isEqualTo(RECEPTION);
+        assertThat(received)
+                .containsExactly("POST /api/receptions/" + RECEPTION + "/validation Bearer jeton-secret {}");
+    }
+
     private HttpReceptionApi api() {
         return new HttpReceptionApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

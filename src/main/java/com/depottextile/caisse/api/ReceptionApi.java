@@ -16,4 +16,8 @@ public interface ReceptionApi {
     Reception setCartons(Session session, LineRef line, Cartons cartons);
 
     Reception removeLine(Session session, LineRef line);
+
+    Reception sort(Session session, LineRef line, Sorting sorting);
+
+    Reception validate(Session session, UUID receptionId);
 }

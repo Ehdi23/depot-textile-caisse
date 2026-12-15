@@ -333,3 +333,13 @@
     -fx-padding: 7 10 7 10;
 }
 .combo-box > .arrow-button { -fx-background-color: transparent; }
+.filter-chip {
+    -fx-background-color: -c-card;
+    -fx-background-radius: 999;
+    -fx-border-color: -c-border;
+    -fx-border-radius: 999;
+    -fx-text-fill: -c-ink;
+    -fx-font-size: 12px;
+    -fx-padding: 3 12 3 12;
+}
+.filter-chip:selected { -fx-background-color: -c-accent; -fx-border-color: -c-accent; -fx-text-fill: white; }
