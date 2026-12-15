@@ -143,6 +143,54 @@ class ArticleEditViewModelTest {
     }
 
     @Test
+    void aVariantIsRelabelledWithWhatWasTypedTrimmedOrNothing() {
+        model.whenDone(() -> done.add("done"));
+
+        model.changeVariant(SHIRT, new Variant(M.id(), "ignored", " L ", " Rouge ", "  ", true));
+
+        assertThat(catalog.changed).containsExactly(new Variant(M.id(), "ignored", "L", "Rouge", null, true));
+        assertThat(catalog.edited).containsExactly(SHIRT.id());
+        assertThat(model.noticeProperty().get()).isEqualTo("Variante enregistrée.");
+        assertThat(done).containsExactly("done");
+    }
+
+    @Test
+    void theLastVariantOnSaleOfAnArticleOnSaleCannotBeStoppedAlone() {
+        model.changeVariant(SHIRT, new Variant(M.id(), null, "M", null, "613", false));
+
+        assertThat(catalog.changed).isEmpty();
+        assertThat(model.messageProperty().get())
+                .isEqualTo("C'est la dernière variante en vente : rendez plutôt l'article inactif.");
+    }
+
+    @Test
+    void aVariantIsStoppedWhenAnotherOneStaysOnSaleOrWhenTheArticleIsInactive() {
+        Variant other = new Variant(UUID.randomUUID(), "TS-L", "L", null, null, true);
+        Variant stopped = new Variant(UUID.randomUUID(), "TS-X", "XL", null, null, false);
+        Product two = new Product(SHIRT.id(), "TS-001", "T-shirt", null, null, null, BigDecimal.ONE, BigDecimal.TEN,
+                0, true, List.of(M, other, stopped));
+        Product inactive = new Product(SHIRT.id(), "TS-001", "T-shirt", null, null, null, BigDecimal.ONE,
+                BigDecimal.TEN, 0, false, List.of(M));
+        Variant off = new Variant(M.id(), null, "M", null, "613", false);
+
+        model.changeVariant(two, off);
+        model.changeVariant(inactive, off);
+
+        assertThat(catalog.changed).containsExactly(off, off);
+    }
+
+    @Test
+    void aVariantAlreadyStoppedCanBeRelabelledEvenWhenItIsTheOnlyOne() {
+        Variant stopped = new Variant(M.id(), null, "M", null, null, false);
+        Product one = new Product(SHIRT.id(), "TS-001", "T-shirt", null, null, null, BigDecimal.ONE, BigDecimal.TEN,
+                0, true, List.of(stopped));
+
+        model.changeVariant(one, new Variant(M.id(), null, "L", null, null, false));
+
+        assertThat(catalog.changed).hasSize(1);
+    }
+
+    @Test
     void aStockIsSetToWhatWasCountedWithItsReason() {
         model.whenDone(() -> done.add("done"));
 
@@ -269,6 +317,7 @@ class ArticleEditViewModelTest {
         private final List<UUID> edited = new ArrayList<>();
         private final List<NewVariant> added = new ArrayList<>();
         private final List<StockCorrection> corrections = new ArrayList<>();
+        private final List<Variant> changed = new ArrayList<>();
         private String refusal;
 
         @Override
@@ -291,6 +340,14 @@ class ArticleEditViewModelTest {
             edited.add(productId);
             added.add(variant);
             return M;
+        }
+
+        @Override
+        public Variant updateVariant(Session session, UUID productId, Variant variant) {
+            refuseIfAsked();
+            edited.add(productId);
+            changed.add(variant);
+            return variant;
         }
 
         @Override

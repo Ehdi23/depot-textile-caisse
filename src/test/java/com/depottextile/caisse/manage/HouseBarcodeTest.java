@@ -21,4 +21,12 @@ class HouseBarcodeTest {
         Iterator<Integer> digits = List.of(0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0).iterator();
         assertThat(HouseBarcode.next(digits::next)).isEqualTo("2000000000800");
     }
+
+    @Test
+    void aCodeDrawnAtRandomIsAHouseCodeAndTwoDrawsDiffer() {
+        String drawn = HouseBarcode.drawn();
+
+        assertThat(drawn).hasSize(13).startsWith("2").containsOnlyDigits();
+        assertThat(drawn).isNotEqualTo("2000000000008").isNotEqualTo(HouseBarcode.drawn());
+    }
 }
