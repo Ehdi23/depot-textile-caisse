@@ -43,6 +43,7 @@ public class RegisterView extends BorderPane {
     private Node desk = new Label();
     private boolean managing;
     private String openKey = "manage.open";
+    private Runnable backAtTheDesk = () -> { };
 
     public RegisterView(RegisterViewModel model, Session session, ShellView shell) {
         this.model = model;
@@ -68,6 +69,7 @@ public class RegisterView extends BorderPane {
             managing = !managing;
             management.setText(Texts.get(managing ? "manage.back" : openKey));
             AnimatedView.show(body, managing ? screen.get() : desk);
+            tellTheDeskIfBack();
         });
         bar.offer(management);
         sceneProperty().addListener((property, before, now) -> {
@@ -81,6 +83,16 @@ public class RegisterView extends BorderPane {
         if (key.getCode() == KeyCode.F9 && management.isVisible() && !overlay.isOpen()) {
             management.fire();
             key.consume();
+        }
+    }
+
+    public void whenBackAtTheDesk(Runnable action) {
+        backAtTheDesk = action;
+    }
+
+    private void tellTheDeskIfBack() {
+        if (!managing) {
+            backAtTheDesk.run();
         }
     }
 

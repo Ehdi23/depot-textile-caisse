@@ -28,6 +28,7 @@ import com.depottextile.caisse.manage.NewArticleViewModel;
 import com.depottextile.caisse.manage.SplitViewModel;
 import com.depottextile.caisse.reception.InvoiceViewModel;
 import com.depottextile.caisse.reception.LineSortViewModel;
+import com.depottextile.caisse.reception.ReceptionDesk;
 import com.depottextile.caisse.reception.ReceptionScanViewModel;
 import com.depottextile.caisse.reception.ReceptionSortViewModel;
 import com.depottextile.caisse.reception.ReceptionView;
@@ -38,6 +39,7 @@ import com.depottextile.caisse.sale.SaleDesk;
 import com.depottextile.caisse.sale.SaleViewModel;
 import com.depottextile.caisse.scanner.LanAddress;
 import com.depottextile.caisse.scanner.PhoneScanner;
+import com.depottextile.caisse.scanner.ScanDesk;
 import com.depottextile.caisse.scanner.ScannerCertificate;
 import com.depottextile.caisse.settings.PhoneScannerPort;
 import com.depottextile.caisse.settings.ServerAddress;
@@ -81,6 +83,7 @@ public class App extends Application {
     private CatalogApi catalog;
     private ReceptionApi receptions;
     private Optional<PhoneScanner> phone = Optional.empty();
+    private Runnable backToTheSale = () -> { };
 
     @Override
     public void start(Stage stage) {
@@ -127,6 +130,7 @@ public class App extends Application {
         RegisterView view = new RegisterView(model, session, shell);
         view.whenOpen(cashSession -> openRegister(model, session));
         view.onLogOut(this::showLogin);
+        view.whenBackAtTheDesk(() -> backToTheSale.run());
         Supplier<UUID> store = () -> model.cashSessionProperty().get().storeId();
         if (session.user().canManage()) {
             view.offerManagement("manage.open", () -> management(session, store.get()), shell.overlay());
@@ -160,11 +164,16 @@ public class App extends Application {
         ReceptionsViewModel list = new ReceptionsViewModel(receptions, session, storeId, background,
                 Platform::runLater);
         list.load();
-        return new ReceptionView(new ReceptionView.Models(list,
-                new InvoiceViewModel(receptions, catalog, session, background, Platform::runLater),
-                new ReceptionScanViewModel(receptions, catalog, session, background, Platform::runLater),
+        ReceptionScanViewModel scan = new ReceptionScanViewModel(receptions, catalog, session, background,
+                Platform::runLater);
+        ReceptionView view = new ReceptionView(new ReceptionView.Models(list,
+                new InvoiceViewModel(receptions, catalog, session, background, Platform::runLater), scan,
                 new ReceptionSortViewModel(receptions, session, background, Platform::runLater),
                 new LineSortViewModel(receptions, catalog, session, background, Platform::runLater)), shell);
+        ReceptionDesk cartons = new ReceptionDesk(scan);
+        view.whenScanning(cartons::scanning);
+        phone.ifPresent(scanner -> scanner.sendTo(cartons));
+        return view;
     }
 
     private Node catalogue(ArticlesViewModel articles, ArticleSheet sheet, Supplier<NewArticleViewModel> drafts) {
@@ -190,7 +199,9 @@ public class App extends Application {
             shell.overlay().close();
             model.closed(closing);
         });
-        phone.ifPresent(scanner -> scanner.sendTo(new SaleDesk(api, session, sale)));
+        ScanDesk saleDesk = new SaleDesk(api, session, sale);
+        phone.ifPresent(scanner -> scanner.sendTo(saleDesk));
+        backToTheSale = () -> phone.ifPresent(scanner -> scanner.sendTo(saleDesk));
         HeldSalesViewModel held = new HeldSalesViewModel(api, session, cashSession, background, Platform::runLater);
         sale.whenHeldSalesChange(held::refresh);
         held.refresh();
