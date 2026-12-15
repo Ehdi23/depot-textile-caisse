@@ -75,4 +75,9 @@ public class UnusedCatalogApi implements CatalogApi {
     public Variant updateVariant(Session session, UUID productId, Variant variant) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public List<ShelfLabel> labels(Session session, UUID productId) {
+        throw new UnsupportedOperationException();
+    }
 }

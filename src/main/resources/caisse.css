@@ -316,3 +316,14 @@
     -fx-border-width: 1.5;
 }
 .text-area .content { -fx-background-color: -c-card; -fx-background-radius: 10; }
+.shelf-label {
+    -fx-background-color: white;
+    -fx-border-color: #c9ced6;
+    -fx-border-style: dashed;
+    -fx-padding: 6;
+}
+.shelf-label-name { -fx-text-fill: black; -fx-font-size: 12px; -fx-font-weight: bold; }
+.shelf-label-detail { -fx-text-fill: #444444; -fx-font-size: 10px; }
+.shelf-label-price { -fx-text-fill: black; -fx-font-size: 14px; -fx-font-weight: bold; }
+.scroll-pane { -fx-background-color: transparent; }
+.scroll-pane > .viewport { -fx-background-color: transparent; }

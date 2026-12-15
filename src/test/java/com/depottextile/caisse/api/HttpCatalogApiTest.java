@@ -255,6 +255,19 @@ class HttpCatalogApiTest {
                 + " Bearer jeton-secret {\"size\":\"L\",\"colour\":null,\"barcode\":null,\"active\":false}");
     }
 
+    @Test
+    void theShelfLabelsOfAnArticleAreReadWithWhatIsPrintedOnThem() {
+        answer = "[{\"variantId\": \"" + JEAN + "\", \"qrContent\": \"DT1:" + JEAN + "\","
+                + " \"productReference\": \"RB-001\", \"productName\": \"Robe\", \"sku\": \"RB-M\","
+                + " \"barcode\": null, \"size\": \"M\", \"colour\": null, \"salePrice\": 3800.00}]";
+
+        List<ShelfLabel> labels = api().labels(SESSION, ROBE);
+
+        assertThat(received).containsExactly("GET /api/products/" + ROBE + "/labels Bearer jeton-secret");
+        assertThat(labels).containsExactly(new ShelfLabel(JEAN, "DT1:" + JEAN, "RB-001", "Robe", "RB-M", null, "M",
+                null, new BigDecimal("3800.00")));
+    }
+
     private HttpCatalogApi api() {
         return new HttpCatalogApi(new Wire(URI.create("http://localhost:" + server.getAddress().getPort())));
     }

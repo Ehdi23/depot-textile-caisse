@@ -18,6 +18,7 @@ import com.depottextile.caisse.manage.ArticleSheet;
 import com.depottextile.caisse.manage.ArticleViewModel;
 import com.depottextile.caisse.manage.ArticlesViewModel;
 import com.depottextile.caisse.manage.CatalogueView;
+import com.depottextile.caisse.manage.LabelsViewModel;
 import com.depottextile.caisse.manage.ManagementView;
 import com.depottextile.caisse.manage.NamesView;
 import com.depottextile.caisse.manage.NamesViewModel;
@@ -128,7 +129,8 @@ public class App extends Application {
                 Platform::runLater);
         ArticleSheet article = new ArticleSheet(
                 new ArticleViewModel(catalog, session, storeId, background, Platform::runLater),
-                new ArticleEditViewModel(catalog, session, storeId, background, Platform::runLater));
+                new ArticleEditViewModel(catalog, session, storeId, background, Platform::runLater),
+                new LabelsViewModel(catalog, session, background, Platform::runLater));
         articles.load();
         Supplier<NewArticleViewModel> drafts = () -> new NewArticleViewModel(catalog, session, storeId, background,
                 Platform::runLater);
