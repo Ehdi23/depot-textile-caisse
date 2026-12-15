@@ -83,6 +83,7 @@ public class HttpCatalogApi implements CatalogApi {
     @Override
     public Product createProduct(Session session, NewProduct product) {
         Map<String, Object> body = new LinkedHashMap<>();
+        body.put("requestId", product.requestId());
         body.put("reference", product.reference());
         body.put(NAME, product.name());
         body.put("description", product.description());

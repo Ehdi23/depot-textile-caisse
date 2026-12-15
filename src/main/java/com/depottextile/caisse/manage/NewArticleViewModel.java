@@ -41,6 +41,7 @@ public class NewArticleViewModel {
     private final UUID storeId;
     private final Executor background;
     private final Executor screen;
+    private final UUID requestId = UUID.randomUUID();
     private Consumer<UUID> created = productId -> { };
 
     public NewArticleViewModel(CatalogApi api, Session session, UUID storeId, Executor background, Executor screen) {
@@ -160,7 +161,7 @@ public class NewArticleViewModel {
         }
         List<NewVariant> variants = drafts.getRows().stream()
                 .map(row -> new NewVariant(row.size(), row.colour(), row.code())).collect(Collectors.toList());
-        return Optional.of(new NewProduct(orNothing(reference.get()), form.name(), form.description(),
+        return Optional.of(new NewProduct(requestId, orNothing(reference.get()), form.name(), form.description(),
                 form.categoryId(), form.brandId(), form.purchasePrice(), form.salePrice(), form.alertThreshold(),
                 variants));
     }

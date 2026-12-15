@@ -68,7 +68,8 @@ class NewArticleViewModelTest {
 
         model.create();
 
-        assertThat(catalog.created).containsExactly(new NewProduct("CH-001", "Chemise", "Coton", HAUTS.id(),
+        assertThat(catalog.created).containsExactly(new NewProduct(catalog.created.get(0).requestId(), "CH-001",
+                "Chemise", "Coton", HAUTS.id(),
                 ATLAS.id(), new BigDecimal("1000"), new BigDecimal("2500.50"), 5,
                 List.of(new NewVariant("M", null, null), new NewVariant("L", null, "6130000009028"))));
         assertThat(catalog.corrections).isEmpty();
@@ -193,6 +194,24 @@ class NewArticleViewModelTest {
     }
 
     @Test
+    void aFormKeepsOneRequestIdentifierSoThatARetryCannotCreateTheArticleTwice() {
+        fill();
+        catalog.refusal = "Le serveur de la boutique ne répond pas.";
+        model.create();
+        catalog.refusal = null;
+        model.create();
+        NewArticleViewModel other = new NewArticleViewModel(catalog, SESSION, STORE, Runnable::run, Runnable::run);
+        other.nameProperty().set("Robe");
+        other.purchasePriceProperty().set("1");
+        other.salePriceProperty().set("2");
+        other.create();
+
+        assertThat(catalog.attempted).hasSize(3);
+        assertThat(catalog.attempted.get(0)).isNotNull().isEqualTo(catalog.attempted.get(1));
+        assertThat(catalog.attempted.get(2)).isNotEqualTo(catalog.attempted.get(0));
+    }
+
+    @Test
     void aSecondClickWhileTheServerWorksCreatesNothingMore() {
         NewArticleViewModel slow = new NewArticleViewModel(catalog, SESSION, STORE, waiting::add, Runnable::run);
         slow.nameProperty().set("Chemise");
@@ -276,6 +295,7 @@ class NewArticleViewModelTest {
 
         private final List<NewProduct> created = new ArrayList<>();
         private final List<StockCorrection> corrections = new ArrayList<>();
+        private final List<UUID> attempted = new ArrayList<>();
         private List<Variant> answerVariants;
         private Product made;
         private String refusal;
@@ -291,6 +311,7 @@ class NewArticleViewModelTest {
 
         @Override
         public Product createProduct(Session session, NewProduct product) {
+            attempted.add(product.requestId());
             if (refusal != null) {
                 throw new ApiException(refusal);
             }

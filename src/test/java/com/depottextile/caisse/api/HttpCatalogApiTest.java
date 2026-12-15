@@ -187,21 +187,23 @@ class HttpCatalogApiTest {
         answer = "{\"id\": \"" + ROBE + "\", \"reference\": \"ART-001\", \"name\": \"Chemise\","
                 + " \"purchasePrice\": 1000, \"salePrice\": 2500.50, \"alertThreshold\": 3, \"active\": true,"
                 + " \"variants\": []}";
-        NewProduct full = new NewProduct("CH-001", "Chemise", "Coton", HAUTS, JEAN, new BigDecimal("1000"),
+        NewProduct full = new NewProduct(STORE, "CH-001", "Chemise", "Coton", HAUTS, JEAN, new BigDecimal("1000"),
                 new BigDecimal("2500.50"), 3, List.of(new NewVariant("M", "Bleu", "613"),
                         new NewVariant(null, null, null)));
 
         Product made = api().createProduct(SESSION, full);
-        api().createProduct(SESSION, new NewProduct(null, "Robe", null, null, null, BigDecimal.ONE,
+        api().createProduct(SESSION, new NewProduct(ROBE, null, "Robe", null, null, null, BigDecimal.ONE,
                 BigDecimal.TEN, 0, List.of()));
 
         assertThat(made.id()).isEqualTo(ROBE);
-        assertThat(received).containsExactly("POST /api/products Bearer jeton-secret {\"reference\":\"CH-001\","
+        assertThat(received).containsExactly("POST /api/products Bearer jeton-secret {\"requestId\":\"" + STORE
+                + "\",\"reference\":\"CH-001\","
                 + "\"name\":\"Chemise\",\"description\":\"Coton\",\"categoryId\":\"" + HAUTS + "\","
                 + "\"brandId\":\"" + JEAN + "\",\"purchasePrice\":1000,\"salePrice\":2500.50,"
                 + "\"alertThreshold\":3,\"variants\":[{\"size\":\"M\",\"colour\":\"Bleu\","
                 + "\"barcode\":\"613\"},{}]}",
-                "POST /api/products Bearer jeton-secret {\"name\":\"Robe\",\"purchasePrice\":1,"
+                "POST /api/products Bearer jeton-secret {\"requestId\":\"" + ROBE + "\",\"name\":\"Robe\","
+                + "\"purchasePrice\":1,"
                 + "\"salePrice\":10,\"alertThreshold\":0,\"variants\":[]}");
     }
 
