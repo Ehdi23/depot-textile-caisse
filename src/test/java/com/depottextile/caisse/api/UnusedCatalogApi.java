@@ -50,4 +50,14 @@ public class UnusedCatalogApi implements CatalogApi {
     public List<StockMove> movements(Session session, UUID variantId, UUID storeId) {
         throw new UnsupportedOperationException();
     }
+
+    @Override
+    public Product createProduct(Session session, NewProduct product) {
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void correctStock(Session session, StockCorrection correction) {
+        throw new UnsupportedOperationException();
+    }
 }

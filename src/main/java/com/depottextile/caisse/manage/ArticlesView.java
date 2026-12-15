@@ -12,6 +12,7 @@ import java.util.function.Function;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
@@ -37,6 +38,7 @@ public class ArticlesView extends VBox {
     private static final double DIMMED = 0.55;
 
     private Consumer<UUID> open = productId -> { };
+    private final Button create = new Button(Texts.get("manage.articles.new"));
 
     public ArticlesView(ArticlesViewModel model, ShellView shell) {
         super(SPACING);
@@ -44,12 +46,22 @@ public class ArticlesView extends VBox {
         hint.textProperty().bind(model.hintProperty());
         Node table = table(model);
         VBox.setVgrow(table, Priority.ALWAYS);
-        getChildren().addAll(FormView.title("manage.articles"), filters(model), table, hint);
+        create.getStyleClass().add("primary");
+        create.setFocusTraversable(false);
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox heading = new HBox(SPACING, FormView.title("manage.articles"), gap, create);
+        heading.setAlignment(Pos.CENTER_LEFT);
+        getChildren().addAll(heading, filters(model), table, hint);
         shell.toasts().refusalsOf(model.messageProperty());
     }
 
     public void onOpen(Consumer<UUID> action) {
         open = action;
+    }
+
+    public void onCreate(Runnable action) {
+        create.setOnAction(event -> action.run());
     }
 
     private static HBox filters(ArticlesViewModel model) {
