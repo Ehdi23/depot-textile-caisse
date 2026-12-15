@@ -1,6 +1,8 @@
 package com.depottextile.caisse.api;
 
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ReceptionApi {
@@ -22,4 +24,10 @@ public interface ReceptionApi {
     Reception validate(Session session, UUID receptionId);
 
     Reception setInvoice(Session session, UUID receptionId, List<InvoiceLine> lines);
+
+    InvoiceFile uploadInvoice(Session session, UUID receptionId, Path file);
+
+    Optional<InvoiceFile> invoiceFile(Session session, UUID receptionId);
+
+    byte[] invoicePage(Session session, UUID receptionId, int page);
 }

@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import javafx.beans.property.StringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
+import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -21,14 +22,15 @@ import javafx.scene.layout.VBox;
 
 public class InvoiceView extends VBox {
 
-    private static final double SPACING = 10;
-    private static final double NAME_WIDTH = 150;
-    private static final double QUANTITY_WIDTH = 70;
-    private static final double PRICE_WIDTH = 100;
+    private static final double SPACING = 6;
+    private static final double NAME_WIDTH = 92;
+    private static final double QUANTITY_WIDTH = 50;
+    private static final double PRICE_WIDTH = 78;
+    private static final PseudoClass DOUBT = PseudoClass.getPseudoClass("doubt");
 
     private final InvoiceViewModel model;
 
-    public InvoiceView(InvoiceViewModel model, ShellView shell) {
+    public InvoiceView(InvoiceViewModel model, InvoiceFileViewModel file, ShellView shell) {
         super(SPACING);
         this.model = model;
         VBox rows = new VBox(SPACING);
@@ -37,12 +39,16 @@ public class InvoiceView extends VBox {
         model.getRows().addListener((ListChangeListener<InvoiceRow>) change -> draw.run());
         draw.run();
         VBox sheet = new VBox(SPACING, headings(), rows, foot());
-        sheet.getStyleClass().addAll("card", "form");
+        sheet.getStyleClass().addAll("card", "facts");
         sheet.setMaxWidth(Double.MAX_VALUE);
         ScrollPane scroll = new ScrollPane(sheet);
         scroll.setFitToWidth(true);
-        VBox.setVgrow(scroll, Priority.ALWAYS);
-        getChildren().addAll(title(), FormView.soft("invoice.hint"), scroll);
+        HBox.setHgrow(scroll, Priority.ALWAYS);
+        HBox both = new HBox(SPACING, new InvoiceFileView(file, shell), scroll);
+        VBox.setVgrow(both, Priority.ALWAYS);
+        Label hint = FormView.soft("invoice.hint");
+        hint.setMinHeight(Region.USE_PREF_SIZE);
+        getChildren().addAll(title(), hint, both);
         shell.toasts().refusalsOf(model.messageProperty());
         shell.toasts().noticesOf(model.noticeProperty());
     }
@@ -81,7 +87,7 @@ public class InvoiceView extends VBox {
         label.setMaxWidth(Double.MAX_VALUE);
         return new HBox(SPACING, label, heading("invoice.column.brand", NAME_WIDTH),
                 heading("reception.column.category", NAME_WIDTH), heading("invoice.column.quantity", QUANTITY_WIDTH),
-                heading("invoice.column.price", PRICE_WIDTH + PRICE_WIDTH / 2));
+                heading("invoice.column.price", PRICE_WIDTH + PRICE_WIDTH));
     }
 
     private static Label heading(String key, double width) {
@@ -97,6 +103,7 @@ public class InvoiceView extends VBox {
     private Node line(InvoiceRow row) {
         TextField label = field(row.labelProperty(), 0);
         HBox.setHgrow(label, Priority.ALWAYS);
+        label.setMinWidth(QUANTITY_WIDTH);
         Button remove = new Button(Texts.get("sale.line.remove"));
         remove.getStyleClass().addAll("icon", "danger");
         remove.setMinWidth(Region.USE_PREF_SIZE);
@@ -104,9 +111,24 @@ public class InvoiceView extends VBox {
         remove.setOnAction(event -> model.remove(row));
         HBox line = new HBox(SPACING, label, typedOrChosen(model.getBrands(), row.brandProperty()),
                 typedOrChosen(model.getCategories(), row.categoryProperty()),
-                field(row.quantityProperty(), QUANTITY_WIDTH), field(row.priceProperty(), PRICE_WIDTH), remove);
+                field(row.quantityProperty(), QUANTITY_WIDTH), field(row.priceProperty(), PRICE_WIDTH), confirming(row),
+                remove);
         line.setAlignment(Pos.CENTER_LEFT);
+        line.pseudoClassStateChanged(DOUBT, row.doubtfulProperty().get());
+        row.doubtfulProperty().addListener((property, before, now) -> line.pseudoClassStateChanged(DOUBT, now));
+        line.getStyleClass().add("invoice-line");
         return line;
+    }
+
+    private Button confirming(InvoiceRow row) {
+        Button confirm = new Button(Texts.get("invoice.row.confirm"));
+        confirm.getStyleClass().add("small");
+        confirm.setFocusTraversable(false);
+        confirm.setMinWidth(Region.USE_PREF_SIZE);
+        confirm.visibleProperty().bind(row.doubtfulProperty());
+        confirm.managedProperty().bind(row.doubtfulProperty());
+        confirm.setOnAction(event -> model.confirm(row));
+        return confirm;
     }
 
     private static ComboBox<String> typedOrChosen(ObservableList<String> names, StringProperty value) {

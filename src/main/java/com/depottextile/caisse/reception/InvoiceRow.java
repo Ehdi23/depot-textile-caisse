@@ -5,6 +5,8 @@ import com.depottextile.caisse.manage.WholeNumber;
 import com.depottextile.caisse.money.Money;
 import java.math.BigDecimal;
 import java.util.Optional;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 
@@ -15,6 +17,12 @@ public final class InvoiceRow {
     private final StringProperty category = new SimpleStringProperty("");
     private final StringProperty quantity = new SimpleStringProperty("");
     private final StringProperty price = new SimpleStringProperty("");
+    private final BooleanProperty doubtful = new SimpleBooleanProperty(false);
+
+    InvoiceRow() {
+        quantity.addListener((property, before, now) -> doubtful.set(false));
+        price.addListener((property, before, now) -> doubtful.set(false));
+    }
 
     public StringProperty labelProperty() {
         return label;
@@ -36,6 +44,10 @@ public final class InvoiceRow {
         return price;
     }
 
+    public BooleanProperty doubtfulProperty() {
+        return doubtful;
+    }
+
     boolean isEmpty() {
         return label.get().isBlank() && brand.get().isBlank() && quantity.get().isBlank() && price.get().isBlank();
     }
@@ -53,6 +65,9 @@ public final class InvoiceRow {
     }
 
     Optional<String> flaw() {
+        if (doubtful.get()) {
+            return Optional.of(Texts.get("invoice.row.doubtful", name()));
+        }
         if (brand.get().isBlank()) {
             return Optional.of(Texts.get("invoice.row.brand-required"));
         }
